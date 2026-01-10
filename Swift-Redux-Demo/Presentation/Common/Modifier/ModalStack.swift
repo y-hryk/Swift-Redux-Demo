@@ -104,7 +104,7 @@ class ModalWindowManager: ObservableObject, @unchecked Sendable {
     
     private func presentNewModals(oldStack: [ModalItem], newStack: [ModalItem]) throws {
         let oldItemIds = Set(oldStack.map(\.id))
-        newStack.filter { !oldItemIds.contains($0.id) }.forEach(presentModal)
+        try newStack.filter { !oldItemIds.contains($0.id) }.forEach(presentModal)
     }
     
     private func ensureModalWindow() async -> Bool {
