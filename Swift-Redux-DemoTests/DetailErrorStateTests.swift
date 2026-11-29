@@ -67,7 +67,7 @@ struct DetailErrorStateTests {
         await withRepository(repository) {
             let movieId = MovieId(value: "1")
             let store = Redux.LocalStore(initialState: MovieDetailState.fromId(movieId: movieId),
-                                         reducer: MovieDetailState.reducer, middleware: [])
+                                         reducer: MovieDetailState.reducer, middleware: [Redux.thunkMiddleware()])
             let creator = MovieDetailStateActionCreator<MovieDetailState>(movieId: movieId)
 
             await store.dispatch(creator.getMovieDetail())
@@ -84,7 +84,7 @@ struct DetailErrorStateTests {
         await withRepository(repository) {
             let personId = PersonId(value: "1")
             let store = Redux.LocalStore(initialState: FilmographyState(personId: personId, type: .cast),
-                                         reducer: FilmographyState.reducer, middleware: [])
+                                         reducer: FilmographyState.reducer, middleware: [Redux.thunkMiddleware()])
             let creator = FilmographyStateActionCreator<FilmographyState>(personId: personId, filmographyType: .cast)
 
             await store.dispatch(creator.getPerson())
@@ -106,7 +106,7 @@ struct DetailErrorStateTests {
             let movieId = MovieId(value: "1")
             var failed = MovieDetailState.fromId(movieId: movieId)
             failed.movie = .error(error: NetworkError.server(code: 500))
-            let store = Redux.LocalStore(initialState: failed, reducer: MovieDetailState.reducer, middleware: [])
+            let store = Redux.LocalStore(initialState: failed, reducer: MovieDetailState.reducer, middleware: [Redux.thunkMiddleware()])
             let creator = MovieDetailStateActionCreator<MovieDetailState>(movieId: movieId)
 
             let retry = Task { await store.dispatch(creator.getMovieDetail()) }
@@ -128,7 +128,7 @@ struct DetailErrorStateTests {
             }
             let movieId = MovieId(value: "1")
             let store = Redux.LocalStore(initialState: MovieDetailState.fromId(movieId: movieId),
-                                         reducer: MovieDetailState.reducer, middleware: [countErrors])
+                                         reducer: MovieDetailState.reducer, middleware: [Redux.thunkMiddleware(), countErrors])
 
             await store.dispatch(MovieDetailStateActionCreator<MovieDetailState>(movieId: movieId).getMovieDetail())
             #expect(reported == 1)

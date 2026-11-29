@@ -64,7 +64,7 @@ private final class StubMovieRepository: MovieRepository, @unchecked Sendable {
 
 @MainActor
 private func makeStore(_ state: MovieListState) -> Redux.LocalStore<MovieListState> {
-    Redux.LocalStore(initialState: state, reducer: MovieListState.reducer, middleware: [])
+    Redux.LocalStore(initialState: state, reducer: MovieListState.reducer, middleware: [Redux.thunkMiddleware()])
 }
 
 /// Swaps the injected movie repository for the duration of `body`.
@@ -209,7 +209,7 @@ struct MovieListRefreshTests {
             let log = ActionLog()
             let store = Redux.LocalStore(initialState: MovieListState(),
                                          reducer: MovieListState.reducer,
-                                         middleware: [log.middleware])
+                                         middleware: [log.middleware, Redux.thunkMiddleware()])
             let creator = MovieListStateActionCreator<MovieListState>()
 
             let first = Task { await store.dispatch(creator.movieListRequested()) }

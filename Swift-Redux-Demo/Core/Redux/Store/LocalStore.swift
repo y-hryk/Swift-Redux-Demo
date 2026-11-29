@@ -15,19 +15,19 @@ extension Redux {
 
     /// A screen's store.
     ///
-    /// - Plain actions are reduced synchronously on the main actor, in the order they are
-    ///   dispatched. An action sent while another is being reduced (e.g. from middleware) is
-    ///   buffered and reduced right after it.
-    /// - Thunks run concurrently in their own tasks, as their `ThunkPolicy` allows. The action
-    ///   a thunk returns is reduced when the thunk finishes.
+    /// - Every action, thunks included, goes through the middleware chain synchronously on the
+    ///   main actor, in the order it is dispatched. An action sent while another is being
+    ///   handled (e.g. from middleware) is buffered and handled right after it.
+    /// - Plain actions that come out of the chain are reduced.
+    /// - Thunks are started by `Redux.thunkMiddleware()` (see `startThunk(_:)`): they run
+    ///   concurrently in their own tasks, as their `ThunkPolicy` allows, and the action a thunk
+    ///   returns is dispatched when it finishes. Without that middleware, thunks don't run.
     @MainActor
     final class LocalStore<State: Redux.State>: ObservableObject {
         @Published private(set) var state: State
         private let reducer: Redux.Reducer<State>
         private let middleware: [Redux.Middleware<State>]
         private let isTraceEnabled: Bool
-        private let isThunkEnabled: Bool
-        private let isDelayRequestEnabled: Bool
 
         private struct BufferedAction {
             let action: Redux.Action
@@ -44,19 +44,19 @@ extension Redux {
         /// Latest thunk per `cancelInFlight` / `serial` id.
         private var latestThunkIDs: [String: UUID] = [:]
 
+        /// Set while `dispatch(_ thunk:)` runs the chain, to catch the task its thunk starts.
+        private var awaitedThunkID: UUID?
+        private var awaitedThunkTask: Task<Void, Never>?
+
         init(
             initialState: State,
             reducer: @escaping Redux.Reducer<State>,
             middleware: [Redux.Middleware<State>],
-            isTraceEnabled: Bool = false,
-            isThunkEnabled: Bool = true,
-            isDelayRequestEnabled: Bool = false
+            isTraceEnabled: Bool = false
         ) {
             self.reducer = reducer
             self.middleware = middleware
             self.isTraceEnabled = isTraceEnabled
-            self.isThunkEnabled = isThunkEnabled
-            self.isDelayRequestEnabled = isDelayRequestEnabled
             self._state = Published(wrappedValue: initialState)
         }
 
@@ -69,27 +69,31 @@ extension Redux {
         // MARK: - Dispatch
 
         /// Plain action: reduced before this returns, without suspending (no `await` needed).
-        /// If another action is being reduced right now (e.g. this is called from middleware),
-        /// it is reduced right after that one.
+        /// If another action is being handled right now (e.g. this is called from middleware),
+        /// it is handled right after that one.
         ///
-        /// A thunk passed here with a static type of `Redux.Action` is started without waiting
-        /// for it; use the `ThunkAction` overload to wait.
+        /// A thunk passed here with a static type of `Redux.Action` goes through the middleware
+        /// and is started without waiting for it; use the `ThunkAction` overload to wait.
         func dispatch(_ action: Redux.Action) {
             dispatch(action, thunkCaller: nil)
         }
 
-        /// Thunk: started according to its policy; returns once it has finished and its
-        /// result has been reduced (or it was cancelled or skipped).
+        /// Thunk: goes through the middleware; returns once the thunk it started has finished
+        /// and its result has been reduced (or right away if it was cancelled, skipped, or
+        /// stopped by middleware).
         func dispatch(_ thunk: Redux.ThunkAction<State>) async {
-            await start(thunk)?.value
+            let previousID = awaitedThunkID
+            let previousTask = awaitedThunkTask
+            awaitedThunkID = thunk.id
+            awaitedThunkTask = nil
+            dispatch(thunk, thunkCaller: nil)
+            let task = awaitedThunkTask
+            awaitedThunkID = previousID
+            awaitedThunkTask = previousTask
+            await task?.value
         }
 
         private func dispatch(_ action: Redux.Action, thunkCaller: String?) {
-            if let thunk = action as? Redux.ThunkAction<State> {
-                start(thunk)
-                return
-            }
-
             bufferedActions.append(BufferedAction(action: action, thunkCaller: thunkCaller))
             guard !isSending else { return }
 
@@ -110,10 +114,8 @@ extension Redux {
 
             guard let newAction = currentAction else { return }
 
-            if let thunk = newAction as? Redux.ThunkAction<State> {
-                start(thunk)
-                return
-            }
+            // A thunk no middleware started (e.g. a preview store without `thunkMiddleware`).
+            if newAction is Redux.ThunkAction<State> { return }
 
             let currentState = state
             let newState = reducer(currentState, newAction)
@@ -125,10 +127,16 @@ extension Redux {
 
         // MARK: - Thunks
 
-        @discardableResult
-        private func start(_ thunk: Redux.ThunkAction<State>) -> Task<Void, Never>? {
-            guard isThunkEnabled else { return nil }
+        /// Starts a thunk according to its policy. Called by `Redux.thunkMiddleware()`; other
+        /// middleware should pass thunks on (or replace or stop them) instead of calling this.
+        func startThunk(_ thunk: Redux.ThunkAction<State>) {
+            let task = start(thunk)
+            if thunk.id == awaitedThunkID {
+                awaitedThunkTask = task
+            }
+        }
 
+        private func start(_ thunk: Redux.ThunkAction<State>) -> Task<Void, Never> {
             var previousTask: Task<Void, Never>?
             switch thunk.policy {
             case .concurrent:
@@ -145,13 +153,9 @@ extension Redux {
 
             let id = UUID()
             let context = Redux.ThunkContext(store: self)
-            let isDelayRequestEnabled = isDelayRequestEnabled
 
             let task = Task { [weak self] in
                 await previousTask?.value
-                if isDelayRequestEnabled {
-                    try? await Task.sleep(for: .seconds(1))
-                }
 
                 var result: Redux.Action?
                 if !Task.isCancelled {
@@ -161,7 +165,7 @@ extension Redux {
                 // A cancelled thunk's result is dropped (it is usually a CancellationError anyway).
                 if !Task.isCancelled, let result, let self {
                     if let nextThunk = result as? Redux.ThunkAction<State> {
-                        await self.start(nextThunk)?.value
+                        await self.dispatch(nextThunk)
                     } else {
                         self.dispatch(result, thunkCaller: thunk.caller())
                     }

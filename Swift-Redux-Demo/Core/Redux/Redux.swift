@@ -5,12 +5,16 @@
 //  Created by h.yamaguchi on 2025/07/15.
 //
 
+import Foundation
+
 struct Redux {
     typealias Reducer<State: Redux.State> = @Sendable (State, Redux.Action) -> State
 
-    /// Runs on the main actor, synchronously, before the reducer.
+    /// Runs on the main actor, synchronously, before the reducer. Sees every action, thunks
+    /// included (up to `thunkMiddleware()`, which starts them).
     /// Return the action to pass on (the same one or a replacement), or `nil` to stop it.
-    /// To emit another action, call `store.dispatch(_:)`; it is reduced right after the current one.
+    /// To emit another action, call `store.dispatch(_:)`; it is handled right after the current one.
+    /// Don't wait here: anything that takes time belongs in a thunk.
     typealias Middleware<State: Redux.State> = @MainActor (Redux.LocalStore<State>, Redux.Action) -> Redux.Action?
 
     // State
@@ -93,19 +97,42 @@ struct Redux {
     /// Update the local state at most twice per thunk: once when it starts and once with the
     /// action it returns.
     struct ThunkAction<S: Redux.State>: Action {
+        typealias Function = @MainActor @Sendable (Redux.ThunkContext<S>, Action) async -> Action?
+
+        /// Identifies this thunk while it goes through the middleware, including when a
+        /// middleware replaces it with `wrapped(_:)`.
+        let id: UUID
         let policy: ThunkPolicy
-        let function: @MainActor @Sendable (Redux.ThunkContext<S>, Action) async -> Action?
+        let function: Function
         let className: String
         let functionName: String
 
         init(policy: ThunkPolicy = .concurrent,
-             function: @MainActor @Sendable @escaping (Redux.ThunkContext<S>, Action) async -> Action?,
+             function: @escaping Function,
              className: String,
              functionName: String = #function) {
+            self.init(id: UUID(), policy: policy, function: function,
+                      className: className, functionName: functionName)
+        }
+
+        private init(id: UUID, policy: ThunkPolicy, function: @escaping Function,
+                     className: String, functionName: String) {
+            self.id = id
             self.policy = policy
             self.function = function
             self.className = className
             self.functionName = functionName
+        }
+
+        /// The same thunk (same id, policy and caller) with its body wrapped, for middleware
+        /// that adds behavior around thunks. `around` gets the original body to call.
+        func wrapped(
+            _ around: @MainActor @Sendable @escaping (Redux.ThunkContext<S>, Action, Function) async -> Action?
+        ) -> ThunkAction<S> {
+            let original = function
+            return ThunkAction(id: id, policy: policy, function: { context, action in
+                await around(context, action, original)
+            }, className: className, functionName: functionName)
         }
 
         func caller() -> String {

@@ -36,7 +36,7 @@ actor Recorder {
 }
 
 @MainActor
-private func makeStore(middleware: [Redux.Middleware<LogState>] = []) -> Redux.LocalStore<LogState> {
+private func makeStore(middleware: [Redux.Middleware<LogState>] = [Redux.thunkMiddleware()]) -> Redux.LocalStore<LogState> {
     Redux.LocalStore(initialState: LogState(), reducer: LogState.reducer, middleware: middleware)
 }
 

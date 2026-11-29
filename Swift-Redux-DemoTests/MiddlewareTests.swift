@@ -39,6 +39,7 @@ private struct Harness {
             initialState: ActionLogState(),
             reducer: ActionLogState.reducer,
             middleware: [
+                Redux.thunkMiddleware(),
                 Redux.errorToastMiddleware(),
                 Redux.webApiErrorHandleMiddleware(),
                 Redux.globalActionMiddleware(globalStore: globalStore),

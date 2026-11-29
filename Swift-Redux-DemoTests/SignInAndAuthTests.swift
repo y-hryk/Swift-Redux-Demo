@@ -41,7 +41,7 @@ private func withUserRepository(_ repository: UserRepository, _ body: () async -
 
 @MainActor
 private func makeSignInStore(_ state: SignInState = SignInState()) -> Redux.LocalStore<SignInState> {
-    Redux.LocalStore(initialState: state, reducer: SignInState.reducer, middleware: [])
+    Redux.LocalStore(initialState: state, reducer: SignInState.reducer, middleware: [Redux.thunkMiddleware()])
 }
 
 // MARK: - Sign in
