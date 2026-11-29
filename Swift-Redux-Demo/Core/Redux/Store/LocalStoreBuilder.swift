@@ -14,6 +14,7 @@ struct LocalStoreBuilder<State: Redux.State> {
     private var customMiddleware: [Redux.Middleware<State>] = []
     private var isTraceEnabled: Bool = false
     private var isDelayRequestEnabled: Bool = false
+    private var isThunkEnabled: Bool = true
     
     private init(initialState: State, reducer: @escaping Redux.Reducer<State>) {
         self.initialState = initialState
@@ -21,6 +22,7 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
 
     // MARK: - Factory Methods
+    @MainActor
     static func create(
         initialState: State,
         type: Redux.LocalStoreType
@@ -40,6 +42,7 @@ struct LocalStoreBuilder<State: Redux.State> {
         LocalStoreBuilder(initialState: initialState, reducer: reducer)
     }
 
+    @MainActor
     private static func `default`(
         initialState: State
     ) -> LocalStoreBuilder<State> {
@@ -48,7 +51,6 @@ struct LocalStoreBuilder<State: Redux.State> {
             reducer: State.reducer
         )
         .withMiddleware([
-            Redux.thunkMiddleware(),
             Redux.errorToastMiddleware(),
             Redux.webApiErrorHandleMiddleware(),
             Redux.globalActionMiddleware(globalStore: globalStore)
@@ -56,11 +58,14 @@ struct LocalStoreBuilder<State: Redux.State> {
         .enableTrace()
     }
     
+    /// For previews: the state never changes and thunks never run.
     private static func stub(state: State) -> LocalStoreBuilder<State> {
-        LocalStoreBuilder(
+        var builder = LocalStoreBuilder(
             initialState: state,
             reducer: { state, action in state }
         )
+        builder.isThunkEnabled = false
+        return builder
     }
     
     // MARK: - Builder Methods
@@ -82,6 +87,7 @@ struct LocalStoreBuilder<State: Redux.State> {
         return builder
     }
     
+    /// Waits one second before running each thunk, to make loading states easy to see.
     func enableDelayRequest() -> LocalStoreBuilder<State> {
         var builder = self
         builder.isDelayRequestEnabled = true
@@ -89,12 +95,15 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
     
     // MARK: - Build Method
+    @MainActor
     func build() -> Redux.LocalStore<State> {
         Redux.LocalStore(
             initialState: initialState,
             reducer: reducer,
-            middleware: isDelayRequestEnabled ? [Redux.debugDelayRequestMiddleware()] + customMiddleware : customMiddleware,
-            isTraceEnabled: isTraceEnabled
+            middleware: customMiddleware,
+            isTraceEnabled: isTraceEnabled,
+            isThunkEnabled: isThunkEnabled,
+            isDelayRequestEnabled: isDelayRequestEnabled
         )
     }
 }
