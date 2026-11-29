@@ -189,6 +189,30 @@ struct ThunkTests {
         #expect(store.state.log == ["third"])
     }
 
+    @Test func cancelledThunkCannotDispatchAnymore() async {
+        let store = makeStore()
+        let policy = Redux.ThunkPolicy.cancelInFlight(id: "check")
+        // Like a request that fails with a cancellation error and reports it before returning.
+        let reportsOnFailure = Redux.ThunkAction<LogState>(policy: policy, function: { store, _ in
+            store.dispatch(LogAction.append("started"))
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                return LogAction.append("finished")
+            } catch {
+                store.dispatch(LogAction.append("error"))
+                await store.dispatch(thunk("nested", milliseconds: 0))
+                return LogAction.append("failed")
+            }
+        }, className: "Test")
+
+        let first = Task { await store.dispatch(reportsOnFailure) }
+        try? await Task.sleep(for: .milliseconds(20))
+        await store.dispatch(thunk("second", milliseconds: 10, policy: policy))
+        await first.value
+
+        #expect(store.state.log == ["started", "second"])
+    }
+
     @Test func cancelInFlightOnlyAffectsTheSameID() async {
         let store = makeStore()
 

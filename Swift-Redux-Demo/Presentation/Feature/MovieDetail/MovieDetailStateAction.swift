@@ -22,8 +22,9 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         self.movieId = movieId
     }
     
+    /// Only the latest request counts (first load, retry).
     func getMovieDetail() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "movieDetail"), function: { store, action in
             do {
                 let movieDetail = try await movieRepository.getMovieDetail(movieId: movieId)
                 return MovieDetailStateAction.movieDetailReceived(.data(value: movieDetail)

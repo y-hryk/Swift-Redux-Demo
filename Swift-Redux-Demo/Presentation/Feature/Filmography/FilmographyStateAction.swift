@@ -22,8 +22,9 @@ struct FilmographyStateActionCreator<State: Redux.State> {
         self.filmographyType = filmographyType
     }
     
+    /// Only the latest request counts (first load, retry).
     func getPerson() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "person"), function: { store, action in
             do {
                 let person = try await personRepository.getPerson(personId: personId)
                 return FilmographyStateAction.didReceivePerson(.data(value: person))
@@ -33,8 +34,9 @@ struct FilmographyStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
+    /// Only the latest request counts.
     func getFilmogry() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "filmography"), function: { store, action in
             do {
                 let filmogry = try await personRepository.getFilmogry(personId: personId, type: filmographyType)
                 return FilmographyStateAction.didReceiveFilmography(.data(value: filmogry))

@@ -184,6 +184,80 @@ struct MovieListLoadMoreTests {
     }
 }
 
+// MARK: - Refresh
+
+/// Records every action that reaches the middleware chain.
+@MainActor
+private final class ActionLog {
+    private(set) var actions: [Redux.Action] = []
+    var middleware: Redux.Middleware<MovieListState> {
+        { [weak self] _, action in
+            self?.actions.append(action)
+            return action
+        }
+    }
+}
+
+// Serialized: the repository is injected globally.
+@Suite(.serialized)
+@MainActor
+struct MovieListRefreshTests {
+
+    @Test func refreshingAgainCancelsTheRequestInFlightQuietly() async {
+        let repository = StubMovieRepository(delay: .milliseconds(200))
+        await withMovieRepository(repository) {
+            let log = ActionLog()
+            let store = Redux.LocalStore(initialState: MovieListState(),
+                                         reducer: MovieListState.reducer,
+                                         middleware: [log.middleware])
+            let creator = MovieListStateActionCreator<MovieListState>()
+
+            let first = Task { await store.dispatch(creator.movieListRequested()) }
+            try? await Task.sleep(for: .milliseconds(50))
+            await store.dispatch(creator.movieListRequested())
+            await first.value
+
+            #expect(repository.requestedPages == [1, 1])
+            // One result, and no error for the cancelled request.
+            let received = log.actions.filter {
+                if case MovieListStateAction.movieListReceived = $0 { return true }
+                return false
+            }
+            #expect(received.count == 1)
+            #expect(!log.actions.contains {
+                if case ApplicationAction.errorReceived = $0 { return true }
+                return false
+            })
+            #expect(store.state.movieList.value?.currentPage == 1)
+        }
+    }
+}
+
+// MARK: - Policies
+
+@MainActor
+struct ThunkPolicyAssignmentTests {
+
+    @Test func requestsThatCanBeRepeatedKeepOnlyTheLatest() async {
+        #expect(await MaintenanceActionCreator<ApplicationState>().maintenanceCheckRequested().policy
+                == .cancelInFlight(id: "maintenanceCheck"))
+        #expect(await MovieListStateActionCreator<MovieListState>().movieListRequested().policy
+                == .cancelInFlight(id: "movieList"))
+        #expect(await MovieDetailStateActionCreator<MovieDetailState>(movieId: MovieId(value: "1")).getMovieDetail().policy
+                == .cancelInFlight(id: "movieDetail"))
+        let filmography = FilmographyStateActionCreator<FilmographyState>(personId: PersonId(value: "1"), filmographyType: .cast)
+        #expect(await filmography.getPerson().policy == .cancelInFlight(id: "person"))
+        #expect(await filmography.getFilmogry().policy == .cancelInFlight(id: "filmography"))
+        #expect(await AuthenticationStateActionCreator<ApplicationState>().verifyAuthentication().policy
+                == .cancelInFlight(id: "verifyAuthentication"))
+    }
+
+    @Test func loadMoreStaysConcurrentAndUsesItsStateFlag() {
+        // Load more skips via `isLoadingMore`, so it must not cancel a page already loading.
+        #expect(MovieListStateActionCreator<MovieListState>().movieListMoreRequested().policy == .concurrent)
+    }
+}
+
 // MARK: - Reducer
 
 struct MovieListReducerTests {

@@ -51,16 +51,21 @@ struct Redux {
         }
 
         /// Plain action: reduced before this returns, without suspending.
-        /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone.
+        /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone, or once
+        /// this thunk has been cancelled (like TCA's `Send`), so a superseded request
+        /// can't show an error for its own cancellation.
         @MainActor
         func dispatch(_ action: Redux.Action) {
+            guard !Task.isCancelled else { return }
             box.store?.dispatch(action)
         }
 
         /// Thunk: returns once it has finished and its result has been reduced.
-        /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone.
+        /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone, or once
+        /// this thunk has been cancelled.
         @MainActor
         func dispatch(_ thunk: Redux.ThunkAction<S>) async {
+            guard !Task.isCancelled else { return }
             await box.store?.dispatch(thunk)
         }
     }

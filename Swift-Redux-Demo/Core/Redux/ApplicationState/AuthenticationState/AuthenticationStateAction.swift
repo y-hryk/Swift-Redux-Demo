@@ -15,8 +15,9 @@ enum AuthenticationStateAction: Redux.GlobalAction {
 struct AuthenticationStateActionCreator<State: Redux.State> {
     @Injected(\.userRepository) private var userRepository: UserRepository
     
+    /// Only the latest check counts, if the splash screen starts it again.
     func verifyAuthentication() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "verifyAuthentication"), function: { store, action in
             do {
                 try? await Task.sleep(for: .seconds(3))
                 let isSignIn = try await userRepository.isSignIn()
