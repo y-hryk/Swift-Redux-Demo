@@ -24,24 +24,24 @@ struct DebugFirstModalScreen: View {
                 List {
                     ListTextButton("Reboot") {
                         Task {
-                            await store.dispatch(ApplicationAction.startScreenChanged(startScreen: .splash))
+                            store.dispatch(ApplicationAction.startScreenChanged(startScreen: .splash))
                         }
                     }
                     ListTextButton("Show Toast") {
                         Task {
-                            await store.dispatch(ToastStateAction.didReceiveToast(
+                            store.dispatch(ToastStateAction.didReceiveToast(
                                 Toast(style: .success, title: "", message: "Show Toast")
                             ))
                         }
                     }
                     ListTextButton("401 Unauthorized") {
                         Task {
-                            await store.dispatch(ApplicationAction.errorReceived(NetworkError.unauthorized))
+                            store.dispatch(ApplicationAction.errorReceived(NetworkError.unauthorized))
                         }
                     }
                     ListTextButton("Show Modal") {
                         Task {
-                            await store.dispatch(RoutingStateAction.modalShown(ModalItem(routingPath: RoutingPath.debugSecondModal, presentationStyle: .sheet)))
+                            store.dispatch(RoutingStateAction.modalShown(ModalItem(routingPath: RoutingPath.debugSecondModal, presentationStyle: .sheet)))
                         }
                     }
                 }
@@ -56,7 +56,7 @@ struct DebugFirstModalScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: {
                         Task {
-                            await store.dispatch(RoutingStateAction.modalDismissed)
+                            store.dispatch(RoutingStateAction.modalDismissed)
                         }
                     }, label: {
                         Image(systemName: "xmark")

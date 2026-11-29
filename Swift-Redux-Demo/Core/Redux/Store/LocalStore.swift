@@ -68,24 +68,23 @@ extension Redux {
 
         // MARK: - Dispatch
 
-        /// Plain action: reduced before this returns.
+        /// Plain action: reduced before this returns, without suspending (no `await` needed).
+        /// If another action is being reduced right now (e.g. this is called from middleware),
+        /// it is reduced right after that one.
+        ///
+        /// A thunk passed here with a static type of `Redux.Action` is started without waiting
+        /// for it; use the `ThunkAction` overload to wait.
+        func dispatch(_ action: Redux.Action) {
+            dispatch(action, thunkCaller: nil)
+        }
+
         /// Thunk: started according to its policy; returns once it has finished and its
-        /// result has been reduced (or it was cancelled).
-        func dispatch(_ action: Redux.Action) async {
-            if let thunk = action as? Redux.ThunkAction<State> {
-                await start(thunk)?.value
-            } else {
-                send(action)
-            }
+        /// result has been reduced (or it was cancelled or skipped).
+        func dispatch(_ thunk: Redux.ThunkAction<State>) async {
+            await start(thunk)?.value
         }
 
-        /// Reduces `action` now, or right after the action currently being reduced.
-        /// Use this from middleware. A thunk sent here is started without waiting for it.
-        func send(_ action: Redux.Action) {
-            send(action, thunkCaller: nil)
-        }
-
-        private func send(_ action: Redux.Action, thunkCaller: String?) {
+        private func dispatch(_ action: Redux.Action, thunkCaller: String?) {
             if let thunk = action as? Redux.ThunkAction<State> {
                 start(thunk)
                 return
@@ -164,7 +163,7 @@ extension Redux {
                     if let nextThunk = result as? Redux.ThunkAction<State> {
                         await self.start(nextThunk)?.value
                     } else {
-                        self.send(result, thunkCaller: thunk.caller())
+                        self.dispatch(result, thunkCaller: thunk.caller())
                     }
                 }
                 self?.finishThunk(id: id)

@@ -67,6 +67,18 @@ struct GlobalStoreTests {
         #expect(!store.state.favoriteState.isFavorite(movieId: movie.id))
     }
 
+    @Test func toastSurvivesTheSplashReset() {
+        let store = Redux.GlobalStore(reducer: ApplicationState.reducer)
+        let toast = Toast(style: .success, message: "Login successful")
+
+        // What the sign-in thunk does, back to back in one main-actor turn.
+        store.dispatch(ToastStateAction.didReceiveToast(toast))
+        store.dispatch(ApplicationAction.startScreenChanged(startScreen: .splash))
+
+        #expect(store.state.toastState.toast == toast)
+        #expect(store.state.startScreen == .splash)
+    }
+
     @Test func actionsAreAppliedInDispatchOrder() {
         let store = Redux.GlobalStore(reducer: ApplicationState.reducer)
 
@@ -88,7 +100,7 @@ struct GlobalActionMiddlewareTests {
         let harness = Harness()
         let toast = Toast(style: .success, message: "hello")
 
-        harness.localStore.send(ToastStateAction.didReceiveToast(toast))
+        harness.localStore.dispatch(ToastStateAction.didReceiveToast(toast))
 
         #expect(harness.global.toastState.toast == toast)
         #expect(harness.localActions.isEmpty)
@@ -98,7 +110,7 @@ struct GlobalActionMiddlewareTests {
         let harness = Harness()
         let before = harness.global
 
-        harness.localStore.send(LocalOnlyAction.ping)
+        harness.localStore.dispatch(LocalOnlyAction.ping)
 
         #expect(harness.localActions == ["ping"])
         #expect(harness.global == before)
@@ -125,7 +137,7 @@ struct ErrorToastMiddlewareTests {
     @Test func applicationErrorShowsItsTitleAndMessage() {
         let harness = Harness()
 
-        harness.localStore.send(ApplicationAction.errorReceived(
+        harness.localStore.dispatch(ApplicationAction.errorReceived(
             NetworkError.badRequest(code: 400, message: "sample error")
         ))
 
@@ -138,7 +150,7 @@ struct ErrorToastMiddlewareTests {
         let harness = Harness()
         let error = URLError(.timedOut)
 
-        harness.localStore.send(ApplicationAction.errorReceived(error))
+        harness.localStore.dispatch(ApplicationAction.errorReceived(error))
 
         #expect(harness.global.toastState.toast == Toast(
             style: .error, message: error.localizedDescription
@@ -148,7 +160,7 @@ struct ErrorToastMiddlewareTests {
     @Test func nonErrorActionsDoNotShowAToast() {
         let harness = Harness()
 
-        harness.localStore.send(ApplicationAction.startScreenChanged(startScreen: .signedIn))
+        harness.localStore.dispatch(ApplicationAction.startScreenChanged(startScreen: .signedIn))
 
         #expect(harness.global.toastState.toast == nil)
     }
@@ -173,7 +185,7 @@ struct WebApiErrorHandleMiddlewareTests {
     @Test func unauthorizedStartsSignOutAndShowsAToast() {
         let harness = Harness()
 
-        harness.localStore.send(ApplicationAction.errorReceived(NetworkError.unauthorized))
+        harness.localStore.dispatch(ApplicationAction.errorReceived(NetworkError.unauthorized))
 
         #expect(harness.global.authenticationState.shouldLogoutTriger)
         #expect(harness.global.toastState.toast?.title == "StatusCode 401")
@@ -182,7 +194,7 @@ struct WebApiErrorHandleMiddlewareTests {
     @Test func serviceUnavailableShowsTheMaintenanceScreenAndAToast() {
         let harness = Harness()
 
-        harness.localStore.send(ApplicationAction.errorReceived(NetworkError.serviceUnavailable))
+        harness.localStore.dispatch(ApplicationAction.errorReceived(NetworkError.serviceUnavailable))
 
         #expect(harness.global.startScreen == .maintenance)
         #expect(harness.global.toastState.toast?.title == "StatusCode 503")
@@ -193,7 +205,7 @@ struct WebApiErrorHandleMiddlewareTests {
         initial.startScreen = .signedIn
         let harness = Harness(initialGlobalState: initial)
 
-        harness.localStore.send(ApplicationAction.errorReceived(NetworkError.badRequest(code: 400, message: "x")))
+        harness.localStore.dispatch(ApplicationAction.errorReceived(NetworkError.badRequest(code: 400, message: "x")))
 
         #expect(harness.global.startScreen == .signedIn)
         #expect(!harness.global.authenticationState.shouldLogoutTriger)

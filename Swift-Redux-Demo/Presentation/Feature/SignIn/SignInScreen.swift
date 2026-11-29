@@ -37,7 +37,7 @@ struct SignInScreen: View {
                             store.state.userName
                         }, set: { value, _ in
                             Task {
-                                await store.dispatch(SignInStateAction.userNameUpdated(value))
+                                store.dispatch(SignInStateAction.userNameUpdated(value))
                             }
                         }))
                         .foregroundStyle(Color.Text.body)
@@ -58,7 +58,7 @@ struct SignInScreen: View {
                             store.state.password
                         }, set: { value, _ in
                             Task {
-                                await store.dispatch(SignInStateAction.passwordUpdated(value))
+                                store.dispatch(SignInStateAction.passwordUpdated(value))
                             }
                         }))
                         .font(.textField50())
@@ -86,7 +86,7 @@ struct SignInScreen: View {
                 get: { CGFloat(store.state.progress) },
                 set: { value, _ in
                     Task {
-                        await store.dispatch(SignInStateAction.progressUpdated(Float(value)))
+                        store.dispatch(SignInStateAction.progressUpdated(Float(value)))
                     }
                 }), color: Color(red: 138 / 255, green: 111 / 255, blue: 245 / 255, opacity:1.0))
                 .hidden(!store.state.showProgress)

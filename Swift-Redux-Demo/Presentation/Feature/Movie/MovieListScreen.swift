@@ -26,7 +26,7 @@ struct MovieListScreen: View {
             get: { movieListPaths },
             set: { value in
                 Task {
-                    await store.dispatch(RoutingStateAction.movieListNavigationsChanged(value))
+                    store.dispatch(RoutingStateAction.movieListNavigationsChanged(value))
                 }
             }
         )) {
@@ -52,16 +52,16 @@ struct MovieListScreen: View {
                 movieList: movieList,
                 onPressed: { movieId in
                     Task {
-                        await store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movieId))
+                        store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movieId))
                         )
                     }
                 },
                 refreshHandler: {
                     await store.dispatch(actionCreator.movieListRequested())
                 },
-                scrolledToBottom: { moviewList in
+                scrolledToBottom: { _ in
                     Task {
-                        await store.dispatch(actionCreator.movieListMoreRequested(movieList: moviewList))
+                        await store.dispatch(actionCreator.movieListMoreRequested())
                     }
                 }
             )

@@ -26,14 +26,14 @@ struct WatchListScreen: View {
             get: { watchListPaths },
             set: { value,_ in
                 Task {
-                    await store.dispatch(RoutingStateAction.watchListNavigationsChanged(value))
+                    store.dispatch(RoutingStateAction.watchListNavigationsChanged(value))
                 }
             }
         )) {
             ZStack {
                 WatchListView(movies: favoriteItems) { movie in
                     Task {
-                        await store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id))
+                        store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id))
                         )
                     }
                 }

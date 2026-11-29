@@ -21,7 +21,7 @@ struct TabScreen: View {
     var body: some View {
         SignedInTabView(selecedTab: selecedTab) { tab in
             Task {
-                await store.dispatch(RoutingStateAction.tabSelected(tab: tab))
+                store.dispatch(RoutingStateAction.tabSelected(tab: tab))
             }
         }
     }

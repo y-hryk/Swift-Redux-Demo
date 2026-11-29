@@ -59,7 +59,9 @@ extension ApplicationState {
                     startScreen: state.startScreen,
                     authenticationState: AuthenticationState(),
                     routingState: RoutingState(),
-                    toastState: ToastState(),
+                    // Keep a toast shown right before the reset (e.g. "Login successful",
+                    // "401 Unauthorized"); it is a notification, not screen state.
+                    toastState: state.toastState,
                     favoriteState: state.favoriteState,
                     deepLinkState: DeepLinkState(),
                     showIndicator: false

@@ -17,7 +17,7 @@ extension Redux {
                     case .unauthorized:
                         return AuthenticationStateAction.signOutStarted
                     case .serviceUnavailable:
-                        store.send(ApplicationAction.startScreenChanged(startScreen: .maintenance))
+                        store.dispatch(ApplicationAction.startScreenChanged(startScreen: .maintenance))
                     default: break
                     }
                 }

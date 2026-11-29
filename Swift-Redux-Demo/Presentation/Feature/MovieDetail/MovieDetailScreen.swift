@@ -63,9 +63,9 @@ struct MovieDetailScreen: View {
                 FavoriteButton(isFavorite: favoriteState.isFavorite(movieId: movieDetail.id)) { isFavorite in
                     Task {
                         if isFavorite {
-                            await store.dispatch(FavoriteStateAction.movieRemovedFromFavorites(movieDetail))
+                            store.dispatch(FavoriteStateAction.movieRemovedFromFavorites(movieDetail))
                         } else {
-                            await store.dispatch(FavoriteStateAction.movieAddedToFavorites(movieDetail))
+                            store.dispatch(FavoriteStateAction.movieAddedToFavorites(movieDetail))
                         }
                     }
                 }

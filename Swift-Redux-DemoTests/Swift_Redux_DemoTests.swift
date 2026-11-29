@@ -65,7 +65,7 @@ struct PlainActionOrderingTests {
         // Like a TextField: each keystroke dispatches from its own Task.
         var tasks: [Task<Void, Never>] = []
         for i in 0..<2000 {
-            tasks.append(Task { await store.dispatch(LogAction.append("\(i)")) })
+            tasks.append(Task { store.dispatch(LogAction.append("\(i)")) })
         }
         for task in tasks { await task.value }
 
@@ -75,10 +75,10 @@ struct PlainActionOrderingTests {
     @Test func plainActionIsReducedBeforeDispatchReturns() async {
         let store = makeStore()
 
-        await store.dispatch(LogAction.append("a"))
+        store.dispatch(LogAction.append("a"))
         #expect(store.state.log == ["a"])
 
-        store.send(LogAction.append("b"))
+        store.dispatch(LogAction.append("b"))
         #expect(store.state.log == ["a", "b"])
     }
 
@@ -86,15 +86,15 @@ struct PlainActionOrderingTests {
         // Middleware turns `appendTwice(x)` into `append(x)` and sends one more `append(x-again)`.
         let middleware: Redux.Middleware<LogState> = { store, action in
             if case LogAction.appendTwice(let entry) = action {
-                store.send(LogAction.append("\(entry)-again"))
+                store.dispatch(LogAction.append("\(entry)-again"))
                 return LogAction.append(entry)
             }
             return action
         }
         let store = makeStore(middleware: [middleware])
 
-        await store.dispatch(LogAction.appendTwice("a"))
-        await store.dispatch(LogAction.append("b"))
+        store.dispatch(LogAction.appendTwice("a"))
+        store.dispatch(LogAction.append("b"))
 
         #expect(store.state.log == ["a", "a-again", "b"])
     }
@@ -144,10 +144,10 @@ struct ThunkTests {
         let recorder = Recorder()
 
         let thunkWithProgress = Redux.ThunkAction<LogState>(function: { store, _ in
-            await store.dispatch(LogAction.append("start"))
+            store.dispatch(LogAction.append("start"))
             await recorder.record("dispatched start")
             try? await Task.sleep(for: .milliseconds(100))
-            await store.dispatch(LogAction.append("progress"))
+            store.dispatch(LogAction.append("progress"))
             return LogAction.append("done")
         }, className: "Test")
 
@@ -221,7 +221,7 @@ struct ThunkTests {
         let serial = Task { await store.dispatch(thunk("serial", milliseconds: 200, policy: .serial(id: "queue"))) }
         try? await Task.sleep(for: .milliseconds(20))
         await store.dispatch(thunk("concurrent", milliseconds: 10))
-        await store.dispatch(LogAction.append("plain"))
+        store.dispatch(LogAction.append("plain"))
 
         #expect(store.state.log == ["concurrent", "plain"])
         await serial.value
@@ -232,7 +232,8 @@ struct ThunkTests {
         let recorder = Recorder()
         var store: Redux.LocalStore<LogState>? = makeStore()
 
-        store?.send(Redux.ThunkAction<LogState>(function: { _, _ in
+        // Typed as Redux.Action, so dispatch starts the thunk without waiting for it.
+        let longThunk: Redux.Action = Redux.ThunkAction<LogState>(function: { _, _ in
             do {
                 try await Task.sleep(for: .milliseconds(300))
                 await recorder.record("finished")
@@ -240,7 +241,8 @@ struct ThunkTests {
                 await recorder.record("cancelled")
             }
             return nil
-        }, className: "Test"))
+        }, className: "Test")
+        store?.dispatch(longThunk)
 
         try? await Task.sleep(for: .milliseconds(20))
         store = nil

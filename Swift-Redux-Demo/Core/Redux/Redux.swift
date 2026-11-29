@@ -10,7 +10,7 @@ struct Redux {
 
     /// Runs on the main actor, synchronously, before the reducer.
     /// Return the action to pass on (the same one or a replacement), or `nil` to stop it.
-    /// To emit another action, call `store.send(_:)`; it is reduced right after the current one.
+    /// To emit another action, call `store.dispatch(_:)`; it is reduced right after the current one.
     typealias Middleware<State: Redux.State> = @MainActor (Redux.LocalStore<State>, Redux.Action) -> Redux.Action?
 
     // State
@@ -44,10 +44,24 @@ struct Redux {
             self.box = WeakStoreBox(store: store)
         }
 
+        /// The store's current state, or `nil` once the store is gone.
+        @MainActor
+        var state: S? {
+            box.store?.state
+        }
+
+        /// Plain action: reduced before this returns, without suspending.
         /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone.
         @MainActor
-        func dispatch(_ action: Redux.Action) async {
-            await box.store?.dispatch(action)
+        func dispatch(_ action: Redux.Action) {
+            box.store?.dispatch(action)
+        }
+
+        /// Thunk: returns once it has finished and its result has been reduced.
+        /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone.
+        @MainActor
+        func dispatch(_ thunk: Redux.ThunkAction<S>) async {
+            await box.store?.dispatch(thunk)
         }
     }
 
@@ -60,14 +74,27 @@ struct Redux {
         }
     }
 
+    /// An async unit of work dispatched like an action.
+    ///
+    /// The body runs on the main actor, so everything up to its first `await` runs without
+    /// interruption. To skip work that is already in flight, read `store.state` and dispatch the
+    /// "started" action with no `await` in between:
+    ///
+    ///     guard store.state?.isLoading == false else { return nil }   // skip
+    ///     store.dispatch(FeatureAction.loadingStarted)                // no await before this
+    ///     let value = try await repository.fetch()                    // first suspension
+    ///     return FeatureAction.loaded(value)
+    ///
+    /// Update the local state at most twice per thunk: once when it starts and once with the
+    /// action it returns.
     struct ThunkAction<S: Redux.State>: Action {
         let policy: ThunkPolicy
-        let function: @Sendable (Redux.ThunkContext<S>, Action) async -> Action?
+        let function: @MainActor @Sendable (Redux.ThunkContext<S>, Action) async -> Action?
         let className: String
         let functionName: String
 
         init(policy: ThunkPolicy = .concurrent,
-             function: @Sendable @escaping (Redux.ThunkContext<S>, Action) async -> Action?,
+             function: @MainActor @Sendable @escaping (Redux.ThunkContext<S>, Action) async -> Action?,
              className: String,
              functionName: String = #function) {
             self.policy = policy

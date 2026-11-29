@@ -13,11 +13,11 @@ extension Redux {
             switch action {
             case ApplicationAction.errorReceived(let error):
                 if let error = error as? ApplicationError {
-                    store.send(ToastStateAction.didReceiveToast(
+                    store.dispatch(ToastStateAction.didReceiveToast(
                         Toast(style: .error, title: error.title, message: error.message)
                     ))
                 } else {
-                    store.send(ToastStateAction.didReceiveToast(
+                    store.dispatch(ToastStateAction.didReceiveToast(
                         Toast(style: .error, message: error.localizedDescription)
                     ))
                 }

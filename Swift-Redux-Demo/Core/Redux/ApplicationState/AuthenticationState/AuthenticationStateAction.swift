@@ -26,7 +26,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
                     return ApplicationAction.startScreenChanged(startScreen: .signedOut)
                 }
             } catch _ {
-                await store.dispatch(AuthenticationStateAction.authStateUpdated(false))
+                store.dispatch(AuthenticationStateAction.authStateUpdated(false))
                 return ApplicationAction.startScreenChanged(startScreen: .signedOut)
             }
         }, className: "\(type(of: self))")
@@ -36,7 +36,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
         Redux.ThunkAction(function: { store, action in
             do {
                 try await userRepository.signOut()
-                await store.dispatch(AuthenticationStateAction.authStateUpdated(false))
+                store.dispatch(AuthenticationStateAction.authStateUpdated(false))
                 return ApplicationAction.startScreenChanged(startScreen: .splash)
             } catch {
                 return ApplicationAction.startScreenChanged(startScreen: .splash)
