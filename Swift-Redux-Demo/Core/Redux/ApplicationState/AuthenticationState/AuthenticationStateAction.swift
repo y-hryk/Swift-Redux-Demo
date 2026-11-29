@@ -20,14 +20,11 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
             do {
                 try? await Task.sleep(for: .seconds(3))
                 let isSignIn = try await userRepository.isSignIn()
-                if isSignIn {
-                    return ApplicationAction.startScreenChanged(startScreen: .signedIn)
-                } else {
-                    return ApplicationAction.startScreenChanged(startScreen: .signedOut)
-                }
+                // The reducer ignores this if the start screen changed while we were waiting.
+                return ApplicationAction.authenticationVerified(isSignedIn: isSignIn)
             } catch _ {
                 store.dispatch(AuthenticationStateAction.authStateUpdated(false))
-                return ApplicationAction.startScreenChanged(startScreen: .signedOut)
+                return ApplicationAction.authenticationVerified(isSignedIn: false)
             }
         }, className: "\(type(of: self))")
     }

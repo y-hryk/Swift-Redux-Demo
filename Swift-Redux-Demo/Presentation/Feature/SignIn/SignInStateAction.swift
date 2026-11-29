@@ -16,11 +16,20 @@ enum SignInStateAction: Redux.Action {
 
 struct SignInStateActionCreator<State: Redux.State> {
     @Injected(\.userRepository) private var userRepository: UserRepository
-    
+}
+
+extension SignInStateActionCreator where State == SignInState {
+    /// Signs in. Does nothing while a sign-in is already in progress (e.g. a double tap).
+    ///
+    /// Keep the guard and the `progressShown(true)` dispatch free of `await` so a second
+    /// tap can't slip in between them.
     func signIn() async -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
+            // Start: skip if already signing in, otherwise mark it started, without suspending.
+            guard store.state?.showProgress == false else { return nil }
+            store.dispatch(SignInStateAction.progressShown(true))
+
             do {
-                store.dispatch(SignInStateAction.progressShown(true))
                 try? await Task.sleep(for: .seconds(0.5))
                 store.dispatch(SignInStateAction.progressUpdated(0.25))
                 try? await Task.sleep(for: .seconds(1))

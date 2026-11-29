@@ -67,6 +67,12 @@ extension ApplicationState {
                     showIndicator: false
                 )
             }
+        case ApplicationAction.authenticationVerified(let isSignedIn):
+            // The check takes a few seconds. If something else moved the app off the splash
+            // screen meanwhile (e.g. a 503 switched to maintenance), keep that screen.
+            if state.startScreen == .splash {
+                state.startScreen = isSignedIn ? .signedIn : .signedOut
+            }
         case ApplicationAction.indicatorShown(let isVisible):
             state.showIndicator = isVisible
         default: break
