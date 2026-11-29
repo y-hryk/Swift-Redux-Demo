@@ -1,5 +1,5 @@
 //
-//  Reviews.swift
+//  Review.swift
 //  MovieAppDemo
 //
 //  Created by h.yamaguchi on 2024/09/23.

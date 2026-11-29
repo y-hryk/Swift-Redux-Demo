@@ -23,7 +23,7 @@ extension SignInStateActionCreator where State == SignInState {
     ///
     /// Keep the guard and the `progressShown(true)` dispatch free of `await` so a second
     /// tap can't slip in between them.
-    func signIn() async -> Redux.ThunkAction<State> {
+    func signIn() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             // Start: skip if already signing in, otherwise mark it started, without suspending.
             guard store.state?.showProgress == false else { return nil }

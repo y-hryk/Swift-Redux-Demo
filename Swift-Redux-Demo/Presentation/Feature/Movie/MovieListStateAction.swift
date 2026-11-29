@@ -1,5 +1,5 @@
 //
-//  HomeAction.swift
+//  MovieListStateAction.swift
 //  MovieAppDemo
 //
 //  Created by h.yamaguchi on 2024/09/07.
@@ -21,7 +21,7 @@ struct MovieListStateActionCreator<State: Redux.State> {
     @Injected(\.movieRepository) private var movieRepository: MovieRepository
     
     /// Loads the first page. Only the latest request counts (first load, pull to refresh, retry).
-    func movieListRequested() async -> Redux.ThunkAction<State> {
+    func movieListRequested() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(policy: .cancelInFlight(id: "movieList"), function: { store, action in
             do {
                 let movieList = try await movieRepository.getMovieTopRated(page: nil)

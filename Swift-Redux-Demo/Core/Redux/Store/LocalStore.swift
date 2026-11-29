@@ -1,5 +1,5 @@
 //
-//  ViewStore.swift
+//  LocalStore.swift
 //  Swift-Redux-Demo
 //
 //  Created by h.yamaguchi on 2025/07/15.

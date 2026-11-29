@@ -238,17 +238,17 @@ struct MovieListRefreshTests {
 @MainActor
 struct ThunkPolicyAssignmentTests {
 
-    @Test func requestsThatCanBeRepeatedKeepOnlyTheLatest() async {
-        #expect(await MaintenanceActionCreator<ApplicationState>().maintenanceCheckRequested().policy
+    @Test func requestsThatCanBeRepeatedKeepOnlyTheLatest() {
+        #expect(MaintenanceActionCreator<ApplicationState>().maintenanceCheckRequested().policy
                 == .cancelInFlight(id: "maintenanceCheck"))
-        #expect(await MovieListStateActionCreator<MovieListState>().movieListRequested().policy
+        #expect(MovieListStateActionCreator<MovieListState>().movieListRequested().policy
                 == .cancelInFlight(id: "movieList"))
-        #expect(await MovieDetailStateActionCreator<MovieDetailState>(movieId: MovieId(value: "1")).getMovieDetail().policy
+        #expect(MovieDetailStateActionCreator<MovieDetailState>(movieId: MovieId(value: "1")).getMovieDetail().policy
                 == .cancelInFlight(id: "movieDetail"))
         let filmography = FilmographyStateActionCreator<FilmographyState>(personId: PersonId(value: "1"), filmographyType: .cast)
-        #expect(await filmography.getPerson().policy == .cancelInFlight(id: "person"))
-        #expect(await filmography.getFilmogry().policy == .cancelInFlight(id: "filmography"))
-        #expect(await AuthenticationStateActionCreator<ApplicationState>().verifyAuthentication().policy
+        #expect(filmography.getPerson().policy == .cancelInFlight(id: "person"))
+        #expect(filmography.getFilmogry().policy == .cancelInFlight(id: "filmography"))
+        #expect(AuthenticationStateActionCreator<ApplicationState>().verifyAuthentication().policy
                 == .cancelInFlight(id: "verifyAuthentication"))
     }
 

@@ -108,40 +108,23 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
 }
 
-// MARK: - Usage Examples
+// MARK: - Usage
 /*
-// Basic usage with default middleware
+// A screen's store: default middleware (error toast, Web API errors, global actions) and tracing.
 let store = LocalStoreBuilder
-    .create(initialState: AppState(), reducer: appReducer)
+    .create(initialState: MovieListState(), type: .normal)
     .build()
 
-// Custom middleware configuration
+// A preview's store: the state never changes and thunks never run.
+let previewStore = LocalStoreBuilder
+    .create(initialState: MovieListState.preview(), type: .stub)
+    .build()
+
+// Custom configuration: pick the reducer and middleware yourself.
 let customStore = LocalStoreBuilder
-    .create(initialState: AppState(), reducer: appReducer)
-    .withoutDefaultMiddleware()
-    .withThunk()
-    .withErrorToast()
-    .withMiddleware(customLoggingMiddleware)
-    .withTrace()
-    .build()
-
-// Stub for testing
-let testStore = LocalStoreBuilder
-    .stub(state: AppState.testState)
-    .build()
-
-// Empty store
-let emptyStore = LocalStoreBuilder<EmptyState>
-    .createEmpty()
-    .build()
-
-// Advanced configuration
-let advancedStore = LocalStoreBuilder
-    .create(initialState: FeatureState(), reducer: featureReducer)
-    .withMiddleware([
-        customMiddleware1,
-        customMiddleware2
-    ])
-    .withAfterMiddleware(customAfterMiddleware)
+    .create(initialState: MovieListState(), reducer: MovieListState.reducer)
+    .withMiddleware(Redux.errorToastMiddleware())
+    .enableTrace()
+    .enableDelayRequest()   // waits one second before each thunk
     .build()
 */

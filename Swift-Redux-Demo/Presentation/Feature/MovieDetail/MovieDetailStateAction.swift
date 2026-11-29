@@ -26,7 +26,7 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
     ///
     /// Shows loading when it starts (so a retry replaces the error view) and the result or
     /// the error when it ends, so the error view's retry button can appear.
-    func getMovieDetail() async -> Redux.ThunkAction<State> {
+    func getMovieDetail() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(policy: .cancelInFlight(id: "movieDetail"), function: { store, action in
             store.dispatch(MovieDetailStateAction.movieDetailReceived(.loading))
             do {
@@ -39,7 +39,7 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func getImages() async -> Redux.ThunkAction<State> {
+    func getImages() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             do {
                 let backDrops = try await movieRepository.getBackdrpos(movieId: movieId)
@@ -50,7 +50,7 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func getCreditList() async -> Redux.ThunkAction<State> {
+    func getCreditList() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             do {
                 let credits = try await movieRepository.getCreditList(movieId: movieId)
@@ -61,7 +61,7 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func getReviews() async -> Redux.ThunkAction<State> {
+    func getReviews() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             do {
                 let reviews = try await movieRepository.getReviews(movieId: movieId)

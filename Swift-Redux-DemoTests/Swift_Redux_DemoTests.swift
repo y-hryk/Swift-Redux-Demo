@@ -29,7 +29,7 @@ enum LogAction: Redux.Action {
     case appendTwice(String)
 }
 
-/// Records things from outside the main actor (e.g. inside a thunk).
+/// Records things from any task, e.g. inside a thunk or a middleware.
 actor Recorder {
     private(set) var entries: [String] = []
     func record(_ entry: String) { entries.append(entry) }

@@ -1,5 +1,5 @@
 //
-//  TabPage.swift
+//  TabScreen.swift
 //  Swift-Redux-Demo
 //
 //  Created by h.yamaguchi on 2025/01/19.

@@ -1,5 +1,5 @@
 //
-//  ModalManager.swift
+//  ModalStack.swift
 //  Swift-Redux-Demo
 //
 //  Created by h.yamaguchi on 2025/07/27.

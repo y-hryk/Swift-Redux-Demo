@@ -13,7 +13,7 @@ enum DebugStateAction: Redux.Action {
 }
 
 struct DebugStateActionCreator<State: Redux.State> {
-    func counterIncrementCounter_(number: Int, delay: Int) async -> Redux.ThunkAction<State> {
+    func counterIncrementCounter_(number: Int, delay: Int) -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             try? await Task.sleep(for: .seconds(delay))
             return DebugStateAction.task(number: number, delay: delay)

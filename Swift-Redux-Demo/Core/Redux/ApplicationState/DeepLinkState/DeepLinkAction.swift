@@ -10,7 +10,7 @@ enum DeepLinkAction: Redux.GlobalAction {
 }
 
 struct DeepLinkStateActionCreator<State: Redux.State> {
-    func startDeepLink(deepLink: DeepLink?) async -> Redux.ThunkAction<State> {
+    func startDeepLink(deepLink: DeepLink?) -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             guard let to = deepLink?.to else { return nil }
             switch to {

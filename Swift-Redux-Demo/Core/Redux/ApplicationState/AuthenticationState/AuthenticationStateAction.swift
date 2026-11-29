@@ -16,7 +16,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
     @Injected(\.userRepository) private var userRepository: UserRepository
     
     /// Only the latest check counts, if the splash screen starts it again.
-    func verifyAuthentication() async -> Redux.ThunkAction<State> {
+    func verifyAuthentication() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(policy: .cancelInFlight(id: "verifyAuthentication"), function: { store, action in
             do {
                 try? await Task.sleep(for: .seconds(3))
@@ -30,7 +30,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func signOut() async -> Redux.ThunkAction<State> {
+    func signOut() -> Redux.ThunkAction<State> {
         Redux.ThunkAction(function: { store, action in
             do {
                 try await userRepository.signOut()
