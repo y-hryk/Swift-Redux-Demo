@@ -61,12 +61,10 @@ struct MovieDetailScreen: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .center, spacing: 16) {
                 FavoriteButton(isFavorite: favoriteState.isFavorite(movieId: movieDetail.id)) { isFavorite in
-                    Task {
-                        if isFavorite {
-                            store.dispatch(FavoriteStateAction.movieRemovedFromFavorites(movieDetail))
-                        } else {
-                            store.dispatch(FavoriteStateAction.movieAddedToFavorites(movieDetail))
-                        }
+                    if isFavorite {
+                        store.dispatch(FavoriteStateAction.movieRemovedFromFavorites(movieDetail))
+                    } else {
+                        store.dispatch(FavoriteStateAction.movieAddedToFavorites(movieDetail))
                     }
                 }
                 VStack(alignment: .center ,spacing: 0.0) {
@@ -96,15 +94,11 @@ struct MovieDetailScreen: View {
             }
             BackdropView(backdrops: store.state.backdrops)
             CastListView(creditList: store.state.creditList) { personId in
-                Task {
-                    await store.dispatch(RoutingStateAction.routePushed(.filmography(personId: personId, type: .cast)))
-                }
+                store.dispatch(RoutingStateAction.routePushed(.filmography(personId: personId, type: .cast)))
             }
             AboutFilmView(movieDetail: movieDetail, creditList: store.state.creditList)
             CreatorListView(creditList: store.state.creditList) { personId in
-                Task {
-                    await store.dispatch(RoutingStateAction.routePushed(.filmography(personId: personId, type: .crew)))
-                }
+                store.dispatch(RoutingStateAction.routePushed(.filmography(personId: personId, type: .crew)))
             }
             ReviewView(reviews: store.state.reviews)
         }

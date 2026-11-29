@@ -35,9 +35,7 @@ struct FilmographyScreen: View {
             ScrollView {
                 PersonView(person: person)
                 FilmographyView(filmography: store.state.filmography) { movie in
-                    Task {
-                        store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id)))
-                    }
+                    store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id)))
                 }
             }
             .background(Color.Background.main)

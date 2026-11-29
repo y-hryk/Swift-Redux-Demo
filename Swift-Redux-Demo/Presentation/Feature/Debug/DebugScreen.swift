@@ -29,9 +29,7 @@ struct DebugScreen: View {
                     .animation(.easeInOut, value: store.state.count)
                 List {
                     ListTextButton("Reboot") {
-                        Task {
-                            store.dispatch(ApplicationAction.startScreenChanged(startScreen: .splash))
-                        }
+                        store.dispatch(ApplicationAction.startScreenChanged(startScreen: .splash))
                     }
                     ListTextButton("Add async processing") {
                         for _ in 0..<1000 {
@@ -41,36 +39,26 @@ struct DebugScreen: View {
                         }
                     }
                     ListTextButton("503 Maintenance") {
-                        Task {
-                            store.dispatch(ApplicationAction.errorReceived(NetworkError.serviceUnavailable))
-                        }
+                        store.dispatch(ApplicationAction.errorReceived(NetworkError.serviceUnavailable))
                     }
                     ListTextButton("401 Unauthorized") {
-                        Task {
-                            store.dispatch(ApplicationAction.errorReceived(NetworkError.unauthorized))
-                        }
+                        store.dispatch(ApplicationAction.errorReceived(NetworkError.unauthorized))
                     }
                     ListTextButton("400 Error") {
-                        Task {
-                            await store.dispatch(
-                                ApplicationAction.errorReceived(NetworkError.badRequest(
-                                    code: 400,
-                                    message: "sample error")
-                                )
+                        store.dispatch(
+                            ApplicationAction.errorReceived(NetworkError.badRequest(
+                                code: 400,
+                                message: "sample error")
                             )
-                        }
+                        )
                     }
                     ListTextButton("Show Toast") {
-                        Task {
-                            store.dispatch(ToastStateAction.didReceiveToast(
-                                Toast(style: .success, title: "Show Toast", message: "xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx ")
-                            ))
-                        }
+                        store.dispatch(ToastStateAction.didReceiveToast(
+                            Toast(style: .success, title: "Show Toast", message: "xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx ")
+                        ))
                     }
                     ListTextButton("Show Modal") {
-                        Task {
-                            store.dispatch(RoutingStateAction.modalShown(ModalItem(routingPath: RoutingPath.debugFirstModel, presentationStyle: .fullScreenCover)))
-                        }
+                        store.dispatch(RoutingStateAction.modalShown(ModalItem(routingPath: RoutingPath.debugFirstModel, presentationStyle: .fullScreenCover)))
                     }
                     ListTextButton("Show FullScreen Indicator") {
                         Task {
@@ -80,25 +68,17 @@ struct DebugScreen: View {
                         }
                     }
                     ListTextButton("DeepLink MovieDetail") {
-                        Task {
-                            store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .movieDetail(MovieId(value: "550")))))
-                        }
+                        store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .movieDetail(MovieId(value: "550")))))
                     }
                     ListTextButton("DeepLink WatchList") {
-                        Task {
-                            store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .watchList)))
-                        }
+                        store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .watchList)))
                     }
                     ListTextButton("DeepLink Modal") {
-                        Task {
-                            store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .modal)))
-                        }
+                        store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .modal)))
                     }
                     
                     ListTextButton("DeepLink Modal(Nested)") {
-                        Task {
-                            store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .modalNested)))
-                        }
+                        store.dispatch(DeepLinkAction.deepLinkReceived(DeepLink(to: .modalNested)))
                     }
                 }
                 .listStyle(.grouped)
