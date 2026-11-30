@@ -10,18 +10,13 @@ import Foundation
 extension Redux {
     static func errorToastMiddleware<S: Redux.State>() -> Redux.Middleware<S> {
         return { store, action in
-            switch action {
-            case ApplicationAction.errorReceived(let error):
-                if let error = error as? ApplicationError {
-                    store.dispatch(ToastStateAction.didReceiveToast(
-                        Toast(style: .error, title: error.title, message: error.message)
-                    ))
+            if case ApplicationAction.errorReceived(let error) = action {
+                let toast = if let error = error as? ApplicationError {
+                    Toast(style: .error, title: error.title, message: error.message)
                 } else {
-                    store.dispatch(ToastStateAction.didReceiveToast(
-                        Toast(style: .error, message: error.localizedDescription)
-                    ))
+                    Toast(style: .error, message: error.localizedDescription)
                 }
-            default: break
+                store.dispatch(ToastStateAction.didReceiveToast(toast))
             }
             return action
         }

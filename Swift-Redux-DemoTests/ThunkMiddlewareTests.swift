@@ -13,7 +13,7 @@ private func makeStore(_ middleware: [Redux.Middleware<LogState>]) -> Redux.Loca
 }
 
 private func appendThunk(_ name: String, milliseconds: Int = 10) -> Redux.ThunkAction<LogState> {
-    Redux.ThunkAction(function: { _, _ in
+    Redux.ThunkAction(function: { _ in
         try? await Task.sleep(for: .milliseconds(milliseconds))
         return LogAction.append(name)
     }, className: "Test")
@@ -74,7 +74,7 @@ struct ThunkMiddlewareTests {
     @Test func thunkReturnedByAThunkAlsoGoesThroughTheMiddleware() async {
         let seen = Seen()
         let store = makeStore([seen.middleware, Redux.thunkMiddleware()])
-        let outer = Redux.ThunkAction<LogState>(function: { _, _ in appendThunk("inner") }, className: "Test")
+        let outer = Redux.ThunkAction<LogState>(function: { _ in appendThunk("inner") }, className: "Test")
 
         await store.dispatch(outer)
 
@@ -102,7 +102,7 @@ struct ThunkMiddlewareTests {
         let store = makeStore([Redux.debugDelayRequestMiddleware(delay: .milliseconds(200)), Redux.thunkMiddleware()])
         let policy = Redux.ThunkPolicy.cancelInFlight(id: "load")
         let recordingThunk = { (name: String) in
-            Redux.ThunkAction<LogState>(policy: policy, function: { _, _ in
+            Redux.ThunkAction<LogState>(policy: policy, function: { _ in
                 await recorder.record(name)
                 return LogAction.append(name)
             }, className: "Test")
@@ -119,11 +119,11 @@ struct ThunkMiddlewareTests {
     }
 
     @Test func wrappedKeepsTheIdentityAndPolicy() {
-        let thunk = Redux.ThunkAction<LogState>(policy: .serial(id: "queue"), function: { _, _ in nil }, className: "Test")
-        let wrapped = thunk.wrapped { context, action, body in await body(context, action) }
+        let thunk = Redux.ThunkAction<LogState>(policy: .serial(id: "queue"), function: { _ in nil }, className: "Test")
+        let wrapped = thunk.wrapped { context, body in await body(context) }
         #expect(wrapped.id == thunk.id)
         #expect(wrapped.policy == thunk.policy)
-        #expect(wrapped.caller() == thunk.caller())
+        #expect(wrapped.caller == thunk.caller)
     }
 
     @Test func defaultBuilderRunsThunks() async {

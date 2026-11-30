@@ -11,7 +11,7 @@ enum DeepLinkAction: Redux.GlobalAction {
 
 struct DeepLinkStateActionCreator<State: Redux.State> {
     func startDeepLink(deepLink: DeepLink?) -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(function: { store in
             guard let to = deepLink?.to else { return nil }
             switch to {
             case .movieList:

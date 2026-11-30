@@ -13,7 +13,7 @@ struct MaintenanceActionCreator<State: Redux.State> {
     
     /// Only the latest check counts: tapping retry again cancels the one in flight.
     func maintenanceCheckRequested() -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(policy: .cancelInFlight(id: "maintenanceCheck"), function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "maintenanceCheck"), function: { store in
             do {
                 let status = try await maintenanceRepository.getStatus()
                 switch status {

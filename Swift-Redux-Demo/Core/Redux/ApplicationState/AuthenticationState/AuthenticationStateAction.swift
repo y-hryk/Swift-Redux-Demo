@@ -17,7 +17,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
     
     /// Only the latest check counts, if the splash screen starts it again.
     func verifyAuthentication() -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(policy: .cancelInFlight(id: "verifyAuthentication"), function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "verifyAuthentication"), function: { store in
             do {
                 try? await Task.sleep(for: .seconds(3))
                 let isSignIn = try await userRepository.isSignIn()
@@ -31,7 +31,7 @@ struct AuthenticationStateActionCreator<State: Redux.State> {
     }
     
     func signOut() -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(function: { store in
             do {
                 try await userRepository.signOut()
                 store.dispatch(AuthenticationStateAction.authStateUpdated(false))

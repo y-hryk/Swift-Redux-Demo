@@ -46,7 +46,7 @@ private func thunk(
     milliseconds: Int,
     policy: Redux.ThunkPolicy = .concurrent
 ) -> Redux.ThunkAction<LogState> {
-    Redux.ThunkAction(policy: policy, function: { _, _ in
+    Redux.ThunkAction(policy: policy, function: { _ in
         try? await Task.sleep(for: .milliseconds(milliseconds))
         return LogAction.append(name)
     }, className: "Test")
@@ -143,7 +143,7 @@ struct ThunkTests {
         let store = makeStore()
         let recorder = Recorder()
 
-        let thunkWithProgress = Redux.ThunkAction<LogState>(function: { store, _ in
+        let thunkWithProgress = Redux.ThunkAction<LogState>(function: { store in
             store.dispatch(LogAction.append("start"))
             await recorder.record("dispatched start")
             try? await Task.sleep(for: .milliseconds(100))
@@ -164,7 +164,7 @@ struct ThunkTests {
     @Test func thunkReturningAThunkRunsIt() async {
         let store = makeStore()
 
-        let outer = Redux.ThunkAction<LogState>(function: { _, _ in
+        let outer = Redux.ThunkAction<LogState>(function: { _ in
             thunk("inner", milliseconds: 10)
         }, className: "Test")
 
@@ -193,7 +193,7 @@ struct ThunkTests {
         let store = makeStore()
         let policy = Redux.ThunkPolicy.cancelInFlight(id: "check")
         // Like a request that fails with a cancellation error and reports it before returning.
-        let reportsOnFailure = Redux.ThunkAction<LogState>(policy: policy, function: { store, _ in
+        let reportsOnFailure = Redux.ThunkAction<LogState>(policy: policy, function: { store in
             store.dispatch(LogAction.append("started"))
             do {
                 try await Task.sleep(for: .milliseconds(300))
@@ -257,7 +257,7 @@ struct ThunkTests {
         var store: Redux.LocalStore<LogState>? = makeStore()
 
         // Typed as Redux.Action, so dispatch starts the thunk without waiting for it.
-        let longThunk: Redux.Action = Redux.ThunkAction<LogState>(function: { _, _ in
+        let longThunk: Redux.Action = Redux.ThunkAction<LogState>(function: { _ in
             do {
                 try await Task.sleep(for: .milliseconds(300))
                 await recorder.record("finished")
@@ -279,7 +279,7 @@ struct ThunkTests {
         let recorder = Recorder()
         let store = LocalStoreBuilder.create(initialState: LogState(), type: .stub).build()
 
-        await store.dispatch(Redux.ThunkAction<LogState>(function: { _, _ in
+        await store.dispatch(Redux.ThunkAction<LogState>(function: { _ in
             await recorder.record("ran")
             return LogAction.append("ran")
         }, className: "Test"))

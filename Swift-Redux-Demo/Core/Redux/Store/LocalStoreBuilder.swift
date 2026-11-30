@@ -13,7 +13,6 @@ struct LocalStoreBuilder<State: Redux.State> {
     private let reducer: Redux.Reducer<State>
     private var customMiddleware: [Redux.Middleware<State>] = []
     private var isTraceEnabled: Bool = false
-    private var isDelayRequestEnabled: Bool = false
     
     private init(initialState: State, reducer: @escaping Redux.Reducer<State>) {
         self.initialState = initialState
@@ -86,10 +85,10 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
     
     /// Waits one second before running each thunk, to make loading states easy to see
-    /// (adds `debugDelayRequestMiddleware()` in front of the others).
+    /// (puts `debugDelayRequestMiddleware()` in front of the others).
     func enableDelayRequest() -> LocalStoreBuilder<State> {
         var builder = self
-        builder.isDelayRequestEnabled = true
+        builder.customMiddleware.insert(Redux.debugDelayRequestMiddleware(), at: 0)
         return builder
     }
     
@@ -99,9 +98,7 @@ struct LocalStoreBuilder<State: Redux.State> {
         Redux.LocalStore(
             initialState: initialState,
             reducer: reducer,
-            middleware: isDelayRequestEnabled
-                ? [Redux.debugDelayRequestMiddleware()] + customMiddleware
-                : customMiddleware,
+            middleware: customMiddleware,
             isTraceEnabled: isTraceEnabled
         )
     }

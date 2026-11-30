@@ -120,7 +120,7 @@ struct GlobalActionMiddlewareTests {
     @Test func globalActionReturnedByAThunkIsForwarded() async {
         let harness = Harness()
 
-        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _, _ in
+        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _ in
             ApplicationAction.startScreenChanged(startScreen: .signedIn)
         }, className: "Test"))
 
@@ -169,7 +169,7 @@ struct ErrorToastMiddlewareTests {
     @Test func errorReturnedByAThunkShowsAToast() async {
         let harness = Harness()
 
-        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _, _ in
+        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _ in
             ApplicationAction.errorReceived(NetworkError.server(code: 500))
         }, className: "Test"))
 
@@ -216,7 +216,7 @@ struct WebApiErrorHandleMiddlewareTests {
     @Test func unauthorizedFromAThunkStartsSignOut() async {
         let harness = Harness()
 
-        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _, _ in
+        await harness.localStore.dispatch(Redux.ThunkAction<ActionLogState>(function: { _ in
             ApplicationAction.errorReceived(NetworkError.unauthorized)
         }, className: "Test"))
 

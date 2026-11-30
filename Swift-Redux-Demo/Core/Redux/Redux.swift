@@ -40,46 +40,34 @@ struct Redux {
 
     /// What a running thunk uses to talk to its store.
     /// It holds the store weakly, so a thunk does not keep a dismissed screen's store alive.
-    struct ThunkContext<S: Redux.State>: Sendable {
-        private let box: WeakStoreBox<S>
+    @MainActor
+    final class ThunkContext<S: Redux.State> {
+        private weak var store: Redux.LocalStore<S>?
 
-        @MainActor
         init(store: Redux.LocalStore<S>) {
-            self.box = WeakStoreBox(store: store)
+            self.store = store
         }
 
         /// The store's current state, or `nil` once the store is gone.
-        @MainActor
         var state: S? {
-            box.store?.state
+            store?.state
         }
 
         /// Plain action: reduced before this returns, without suspending.
         /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone, or once
         /// this thunk has been cancelled (like TCA's `Send`), so a superseded request
         /// can't show an error for its own cancellation.
-        @MainActor
         func dispatch(_ action: Redux.Action) {
             guard !Task.isCancelled else { return }
-            box.store?.dispatch(action)
+            store?.dispatch(action)
         }
 
         /// Thunk: returns once it has finished and its result has been reduced.
         /// Same as `LocalStore.dispatch(_:)`. Does nothing once the store is gone, or once
         /// this thunk has been cancelled.
-        @MainActor
         func dispatch(_ thunk: Redux.ThunkAction<S>) async {
             guard !Task.isCancelled else { return }
-            await box.store?.dispatch(thunk)
-        }
-    }
-
-    @MainActor
-    final class WeakStoreBox<S: Redux.State>: Sendable {
-        weak var store: Redux.LocalStore<S>?
-
-        init(store: Redux.LocalStore<S>) {
-            self.store = store
+            await store?.dispatch(thunk)
         }
     }
 
@@ -97,46 +85,39 @@ struct Redux {
     /// Update the local state at most twice per thunk: once when it starts and once with the
     /// action it returns.
     struct ThunkAction<S: Redux.State>: Action {
-        typealias Function = @MainActor @Sendable (Redux.ThunkContext<S>, Action) async -> Action?
+        typealias Function = @MainActor @Sendable (Redux.ThunkContext<S>) async -> Action?
 
         /// Identifies this thunk while it goes through the middleware, including when a
         /// middleware replaces it with `wrapped(_:)`.
         let id: UUID
         let policy: ThunkPolicy
         let function: Function
-        let className: String
-        let functionName: String
+        /// `ClassName.functionName`, for the action trace.
+        let caller: String
 
         init(policy: ThunkPolicy = .concurrent,
              function: @escaping Function,
              className: String,
              functionName: String = #function) {
-            self.init(id: UUID(), policy: policy, function: function,
-                      className: className, functionName: functionName)
+            self.init(id: UUID(), policy: policy, function: function, caller: "\(className).\(functionName)")
         }
 
-        private init(id: UUID, policy: ThunkPolicy, function: @escaping Function,
-                     className: String, functionName: String) {
+        private init(id: UUID, policy: ThunkPolicy, function: @escaping Function, caller: String) {
             self.id = id
             self.policy = policy
             self.function = function
-            self.className = className
-            self.functionName = functionName
+            self.caller = caller
         }
 
         /// The same thunk (same id, policy and caller) with its body wrapped, for middleware
         /// that adds behavior around thunks. `around` gets the original body to call.
         func wrapped(
-            _ around: @MainActor @Sendable @escaping (Redux.ThunkContext<S>, Action, Function) async -> Action?
+            _ around: @MainActor @Sendable @escaping (Redux.ThunkContext<S>, Function) async -> Action?
         ) -> ThunkAction<S> {
             let original = function
-            return ThunkAction(id: id, policy: policy, function: { context, action in
-                await around(context, action, original)
-            }, className: className, functionName: functionName)
-        }
-
-        func caller() -> String {
-            "\(className).\(functionName)"
+            return ThunkAction(id: id, policy: policy, function: { context in
+                await around(context, original)
+            }, caller: caller)
         }
     }
 }

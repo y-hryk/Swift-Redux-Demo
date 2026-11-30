@@ -45,8 +45,8 @@ extension Redux {
         private var latestThunkIDs: [String: UUID] = [:]
 
         /// Set while `dispatch(_ thunk:)` runs the chain, to catch the task its thunk starts.
-        private var awaitedThunkID: UUID?
-        private var awaitedThunkTask: Task<Void, Never>?
+        /// The chain is synchronous, so only one such call can be running it at a time.
+        private var awaitedThunk: (id: UUID, task: Task<Void, Never>?)?
 
         init(
             initialState: State,
@@ -82,14 +82,10 @@ extension Redux {
         /// and its result has been reduced (or right away if it was cancelled, skipped, or
         /// stopped by middleware).
         func dispatch(_ thunk: Redux.ThunkAction<State>) async {
-            let previousID = awaitedThunkID
-            let previousTask = awaitedThunkTask
-            awaitedThunkID = thunk.id
-            awaitedThunkTask = nil
+            awaitedThunk = (thunk.id, nil)
             dispatch(thunk, thunkCaller: nil)
-            let task = awaitedThunkTask
-            awaitedThunkID = previousID
-            awaitedThunkTask = previousTask
+            let task = awaitedThunk?.task
+            awaitedThunk = nil
             await task?.value
         }
 
@@ -101,11 +97,12 @@ extension Redux {
             defer { isSending = false }
             while !bufferedActions.isEmpty {
                 let next = bufferedActions.removeFirst()
-                reduce(next.action, thunkCaller: next.thunkCaller)
+                handle(next.action, thunkCaller: next.thunkCaller)
             }
         }
 
-        private func reduce(_ action: Redux.Action, thunkCaller: String?) {
+        /// Runs the middleware chain, then the reducer on what comes out of it.
+        private func handle(_ action: Redux.Action, thunkCaller: String?) {
             var currentAction: Redux.Action? = action
             for middlewareFunction in middleware {
                 guard let action = currentAction else { break }
@@ -131,8 +128,8 @@ extension Redux {
         /// middleware should pass thunks on (or replace or stop them) instead of calling this.
         func startThunk(_ thunk: Redux.ThunkAction<State>) {
             let task = start(thunk)
-            if thunk.id == awaitedThunkID {
-                awaitedThunkTask = task
+            if thunk.id == awaitedThunk?.id {
+                awaitedThunk?.task = task
             }
         }
 
@@ -159,7 +156,7 @@ extension Redux {
 
                 var result: Redux.Action?
                 if !Task.isCancelled {
-                    result = await thunk.function(context, thunk)
+                    result = await thunk.function(context)
                 }
 
                 // A cancelled thunk's result is dropped (it is usually a CancellationError anyway).
@@ -167,7 +164,7 @@ extension Redux {
                     if let nextThunk = result as? Redux.ThunkAction<State> {
                         await self.dispatch(nextThunk)
                     } else {
-                        self.dispatch(result, thunkCaller: thunk.caller())
+                        self.dispatch(result, thunkCaller: thunk.caller)
                     }
                 }
                 self?.finishThunk(id: id)

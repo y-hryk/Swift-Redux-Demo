@@ -18,7 +18,7 @@ private func sleepThenAppend(
     milliseconds: Int,
     policy: Redux.ThunkPolicy = .concurrent
 ) -> Redux.ThunkAction<LogState> {
-    Redux.ThunkAction(policy: policy, function: { _, _ in
+    Redux.ThunkAction(policy: policy, function: { _ in
         try? await Task.sleep(for: .milliseconds(milliseconds))
         return LogAction.append(name)
     }, className: "Test")
@@ -160,7 +160,7 @@ struct ThunkAndPlainOrderTests {
 
     @Test func insideAThunkDispatchOrderIsTheStateOrder() async {
         let store = makeStore()
-        let outer = Redux.ThunkAction<LogState>(function: { context, _ in
+        let outer = Redux.ThunkAction<LogState>(function: { context in
             context.dispatch(LogAction.append("1"))
             await context.dispatch(sleepThenAppend("2", milliseconds: 30))
             context.dispatch(LogAction.append("3"))

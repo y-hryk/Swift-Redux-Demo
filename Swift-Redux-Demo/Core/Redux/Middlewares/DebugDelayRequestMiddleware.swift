@@ -12,13 +12,13 @@ extension Redux {
     static func debugDelayRequestMiddleware<S: Redux.State>(delay: Duration = .seconds(1)) -> Redux.Middleware<S> {
         return { _, action in
             guard let thunk = action as? Redux.ThunkAction<S> else { return action }
-            return thunk.wrapped { context, action, body in
+            return thunk.wrapped { context, body in
                 do {
                     try await Task.sleep(for: delay)
                 } catch {
                     return nil
                 }
-                return await body(context, action)
+                return await body(context)
             }
         }
     }

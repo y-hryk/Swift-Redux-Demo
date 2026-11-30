@@ -22,7 +22,7 @@ struct MovieListStateActionCreator<State: Redux.State> {
     
     /// Loads the first page. Only the latest request counts (first load, pull to refresh, retry).
     func movieListRequested() -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(policy: .cancelInFlight(id: "movieList"), function: { store, action in
+        Redux.ThunkAction(policy: .cancelInFlight(id: "movieList"), function: { store in
             do {
                 let movieList = try await movieRepository.getMovieTopRated(page: nil)
                 return MovieListStateAction.movieListReceived(.data(value: movieList))
@@ -41,7 +41,7 @@ extension MovieListStateActionCreator where State == MovieListState {
     /// action when it ends. Keep the guard and the `moreMoviesRequested` dispatch free of `await`
     /// so a second request can't slip in between them.
     func movieListMoreRequested() -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+        Redux.ThunkAction(function: { store in
             // Start: decide from the current state and mark it loading, without suspending.
             guard let state = store.state,
                   !state.isLoadingMore,
