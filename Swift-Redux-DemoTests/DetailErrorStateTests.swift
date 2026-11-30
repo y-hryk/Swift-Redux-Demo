@@ -62,7 +62,8 @@ private extension AsyncValue {
 @MainActor
 struct DetailErrorStateTests {
 
-    @Test func movieDetailFailureShowsTheErrorAndRetryRecovers() async {
+    @Test("映画詳細の取得に失敗するとエラーになり、再試行で成功するとデータが入る")
+    func movieDetailFailureShowsTheErrorAndRetryRecovers() async {
         let repository = StubDetailRepository(failure: NetworkError.server(code: 500))
         await withRepository(repository) {
             let movieId = MovieId(value: "1")
@@ -79,7 +80,8 @@ struct DetailErrorStateTests {
         }
     }
 
-    @Test func personFailureShowsTheErrorAndRetryRecovers() async {
+    @Test("人物と出演作品の取得に失敗するとエラーになり、再試行で成功するとデータが入る")
+    func personFailureShowsTheErrorAndRetryRecovers() async {
         let repository = StubDetailRepository(failure: NetworkError.server(code: 500))
         await withRepository(repository) {
             let personId = PersonId(value: "1")
@@ -100,7 +102,8 @@ struct DetailErrorStateTests {
         }
     }
 
-    @Test func retryShowsLoadingWhileItRuns() async {
+    @Test("エラーからの再試行中は、読み込み中になる")
+    func retryShowsLoadingWhileItRuns() async {
         let repository = StubDetailRepository(failure: nil, delay: .milliseconds(200))
         await withRepository(repository) {
             let movieId = MovieId(value: "1")
@@ -118,7 +121,8 @@ struct DetailErrorStateTests {
         }
     }
 
-    @Test func failureStillReportsTheErrorForTheToast() async {
+    @Test("取得に失敗すると、トースト用のエラーが 1 回だけ dispatch される")
+    func failureStillReportsTheErrorForTheToast() async {
         let repository = StubDetailRepository(failure: NetworkError.server(code: 500))
         await withRepository(repository) {
             var reported = 0

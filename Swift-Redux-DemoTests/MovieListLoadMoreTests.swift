@@ -83,7 +83,8 @@ private func withMovieRepository(_ repository: MovieRepository, _ body: () async
 @MainActor
 struct MovieListLoadMoreTests {
 
-    @Test func requestingTwiceLoadsTheNextPageOnce() async {
+    @Test("追加読み込みを続けて 2 回要求しても、次のページは 1 回だけ読み込む")
+    func requestingTwiceLoadsTheNextPageOnce() async {
         let repository = StubMovieRepository()
         await withMovieRepository(repository) {
             let store = makeStore(MovieListState(movieList: .data(value: page(1))))
@@ -102,7 +103,8 @@ struct MovieListLoadMoreTests {
         }
     }
 
-    @Test func isLoadingMoreIsSetWhileTheRequestIsInFlight() async {
+    @Test("追加読み込みの間だけ、読み込み中のフラグが立つ")
+    func isLoadingMoreIsSetWhileTheRequestIsInFlight() async {
         let repository = StubMovieRepository(delay: .milliseconds(200))
         await withMovieRepository(repository) {
             let store = makeStore(MovieListState(movieList: .data(value: page(1))))
@@ -117,34 +119,52 @@ struct MovieListLoadMoreTests {
         }
     }
 
-    @Test func nextRequestAfterTheFirstFinishesLoadsTheFollowingPage() async {
-        let repository = StubMovieRepository(delay: .milliseconds(10))
-        await withMovieRepository(repository) {
-            let store = makeStore(MovieListState(movieList: .data(value: page(1))))
-            let creator = MovieListStateActionCreator<MovieListState>()
-
-            await store.dispatch(creator.movieListMoreRequested())
-            await store.dispatch(creator.movieListMoreRequested())
-
-            #expect(repository.requestedPages == [2, 3])
-            #expect(store.state.movieList.value?.results.count == 6)
+    struct LoadMoreTestCase: TestCase {
+        struct Expected {
+            let requestedPages: [Int]
+            let movieCount: Int
         }
+
+        let purpose: String
+        let initialPage: Int
+        /// Each request starts after the previous one has finished.
+        let requestCount: Int
+        let expected: Expected
     }
 
-    @Test func doesNotRequestPastTheLastPage() async {
+    // Every case has 3 pages of 2 movies.
+    @Test("追加読み込みでは、次のページがある間だけ順に読み込む", arguments: [
+        LoadMoreTestCase(
+            purpose: "前の読み込みが終わってから要求すると、その次のページを読み込む",
+            initialPage: 1,
+            requestCount: 2,
+            expected: .init(requestedPages: [2, 3], movieCount: 6)
+        ),
+        LoadMoreTestCase(
+            purpose: "最後のページでは、読み込まない",
+            initialPage: 3,
+            requestCount: 1,
+            expected: .init(requestedPages: [], movieCount: 2)
+        ),
+    ])
+    func loadsFollowingPagesUntilTheLast(testCase: LoadMoreTestCase) async {
         let repository = StubMovieRepository(delay: .milliseconds(10))
         await withMovieRepository(repository) {
-            let store = makeStore(MovieListState(movieList: .data(value: page(3, of: 3))))
+            let store = makeStore(MovieListState(movieList: .data(value: page(testCase.initialPage))))
             let creator = MovieListStateActionCreator<MovieListState>()
 
-            await store.dispatch(creator.movieListMoreRequested())
+            for _ in 0..<testCase.requestCount {
+                await store.dispatch(creator.movieListMoreRequested())
+            }
 
-            #expect(repository.requestedPages.isEmpty)
+            #expect(repository.requestedPages == testCase.expected.requestedPages)
+            #expect(store.state.movieList.value?.results.count == testCase.expected.movieCount)
             #expect(store.state.isLoadingMore == false)
         }
     }
 
-    @Test func failureClearsTheFlagSoItCanBeRetried() async {
+    @Test("追加読み込みに失敗してもフラグが戻り、もう一度読み込める")
+    func failureClearsTheFlagSoItCanBeRetried() async {
         let failing = StubMovieRepository(delay: .milliseconds(10), failure: NetworkError.server(code: 500))
         let store = makeStore(MovieListState(movieList: .data(value: page(1))))
         let creator = MovieListStateActionCreator<MovieListState>()
@@ -163,7 +183,8 @@ struct MovieListLoadMoreTests {
         #expect(store.state.movieList.value?.currentPage == 2)
     }
 
-    @Test func pageArrivingAfterARefreshIsDropped() async {
+    @Test("一覧の更新後に届いた古い追加ページは、一覧に追加されない")
+    func pageArrivingAfterARefreshIsDropped() async {
         let repository = StubMovieRepository(delay: .milliseconds(200))
         await withMovieRepository(repository) {
             // Already on page 4 of 6; loading page 5.
@@ -203,7 +224,8 @@ private final class ActionLog {
 @MainActor
 struct MovieListRefreshTests {
 
-    @Test func refreshingAgainCancelsTheRequestInFlightQuietly() async {
+    @Test("一覧を続けて更新すると前の取得はキャンセルされ、エラーは出ない")
+    func refreshingAgainCancelsTheRequestInFlightQuietly() async {
         let repository = StubMovieRepository(delay: .milliseconds(200))
         await withMovieRepository(repository) {
             let log = ActionLog()
@@ -238,23 +260,60 @@ struct MovieListRefreshTests {
 @MainActor
 struct ThunkPolicyAssignmentTests {
 
-    @Test func requestsThatCanBeRepeatedKeepOnlyTheLatest() {
-        #expect(MaintenanceActionCreator<ApplicationState>().maintenanceCheckRequested().policy
-                == .cancelInFlight(id: "maintenanceCheck"))
-        #expect(MovieListStateActionCreator<MovieListState>().movieListRequested().policy
-                == .cancelInFlight(id: "movieList"))
-        #expect(MovieDetailStateActionCreator<MovieDetailState>(movieId: MovieId(value: "1")).getMovieDetail().policy
-                == .cancelInFlight(id: "movieDetail"))
-        let filmography = FilmographyStateActionCreator<FilmographyState>(personId: PersonId(value: "1"), filmographyType: .cast)
-        #expect(filmography.getPerson().policy == .cancelInFlight(id: "person"))
-        #expect(filmography.getFilmogry().policy == .cancelInFlight(id: "filmography"))
-        #expect(AuthenticationStateActionCreator<ApplicationState>().verifyAuthentication().policy
-                == .cancelInFlight(id: "verifyAuthentication"))
+    struct PolicyTestCase: TestCase {
+        let purpose: String
+        let makePolicy: @MainActor @Sendable () -> Redux.ThunkPolicy
+        let expected: Redux.ThunkPolicy
     }
 
-    @Test func loadMoreStaysConcurrentAndUsesItsStateFlag() {
+    @Test("各 Thunk に、用途に合った ThunkPolicy が指定されている", arguments: [
+        PolicyTestCase(
+            purpose: "メンテナンスの確認は、最新の要求だけを残す",
+            makePolicy: { MaintenanceActionCreator<ApplicationState>().maintenanceCheckRequested().policy },
+            expected: .cancelInFlight(id: "maintenanceCheck")
+        ),
+        PolicyTestCase(
+            purpose: "映画一覧の取得は、最新の要求だけを残す",
+            makePolicy: { MovieListStateActionCreator<MovieListState>().movieListRequested().policy },
+            expected: .cancelInFlight(id: "movieList")
+        ),
+        PolicyTestCase(
+            purpose: "映画詳細の取得は、最新の要求だけを残す",
+            makePolicy: {
+                MovieDetailStateActionCreator<MovieDetailState>(movieId: MovieId(value: "1")).getMovieDetail().policy
+            },
+            expected: .cancelInFlight(id: "movieDetail")
+        ),
+        PolicyTestCase(
+            purpose: "人物の取得は、最新の要求だけを残す",
+            makePolicy: {
+                FilmographyStateActionCreator<FilmographyState>(
+                    personId: PersonId(value: "1"), filmographyType: .cast).getPerson().policy
+            },
+            expected: .cancelInFlight(id: "person")
+        ),
+        PolicyTestCase(
+            purpose: "出演作品の取得は、最新の要求だけを残す",
+            makePolicy: {
+                FilmographyStateActionCreator<FilmographyState>(
+                    personId: PersonId(value: "1"), filmographyType: .cast).getFilmogry().policy
+            },
+            expected: .cancelInFlight(id: "filmography")
+        ),
+        PolicyTestCase(
+            purpose: "認証の確認は、最新の要求だけを残す",
+            makePolicy: { AuthenticationStateActionCreator<ApplicationState>().verifyAuthentication().policy },
+            expected: .cancelInFlight(id: "verifyAuthentication")
+        ),
         // Load more skips via `isLoadingMore`, so it must not cancel a page already loading.
-        #expect(MovieListStateActionCreator<MovieListState>().movieListMoreRequested().policy == .concurrent)
+        PolicyTestCase(
+            purpose: "追加読み込みは、読み込み中のページをキャンセルしない",
+            makePolicy: { MovieListStateActionCreator<MovieListState>().movieListMoreRequested().policy },
+            expected: .concurrent
+        ),
+    ])
+    func thunkUsesTheExpectedPolicy(testCase: PolicyTestCase) {
+        #expect(testCase.makePolicy() == testCase.expected)
     }
 }
 
@@ -262,31 +321,97 @@ struct ThunkPolicyAssignmentTests {
 
 struct MovieListReducerTests {
 
-    @Test func appendsOnlyTheNextPage() {
-        let state = MovieListState(movieList: .data(value: page(1)), isLoadingMore: true)
+    struct AppendPageTestCase: TestCase {
+        struct Expected {
+            let currentPage: Int
+            let movieIDs: [String]
+        }
 
-        let skipped = MovieListState.reducer(state, MovieListStateAction.moreMoviesListReceived(page(3)))
-        #expect(skipped.movieList.value?.currentPage == 1)
-        #expect(skipped.isLoadingMore == false)
-
-        let appended = MovieListState.reducer(state, MovieListStateAction.moreMoviesListReceived(page(2)))
-        #expect(appended.movieList.value?.currentPage == 2)
-        #expect(appended.movieList.value?.results.count == 4)
-
-        let duplicate = MovieListState.reducer(appended, MovieListStateAction.moreMoviesListReceived(page(2)))
-        #expect(duplicate.movieList.value?.results.count == 4)
+        let purpose: String
+        /// Received in order, starting from page 1 with `isLoadingMore` set.
+        let receivedPages: [Int]
+        let expected: Expected
     }
 
-    @Test func requestedAndFailedToggleTheFlag() {
-        let idle = MovieListState(movieList: .data(value: page(1)))
-        let loading = MovieListState.reducer(idle, MovieListStateAction.moreMoviesRequested)
-        #expect(loading.isLoadingMore)
-        #expect(!MovieListState.reducer(loading, MovieListStateAction.moreMoviesFailed).isLoadingMore)
+    @Test("追加読み込みの結果は、次のページのときだけ一覧に追加される", arguments: [
+        AppendPageTestCase(
+            purpose: "次のページなら追加される",
+            receivedPages: [2],
+            expected: .init(currentPage: 2, movieIDs: ["1", "2", "3", "4"])
+        ),
+        AppendPageTestCase(
+            purpose: "ページが飛んでいたら追加されない",
+            receivedPages: [3],
+            expected: .init(currentPage: 1, movieIDs: ["1", "2"])
+        ),
+        AppendPageTestCase(
+            purpose: "同じページを 2 回受け取っても、2 回目は追加されない",
+            receivedPages: [2, 2],
+            expected: .init(currentPage: 2, movieIDs: ["1", "2", "3", "4"])
+        ),
+    ])
+    func appendsOnlyTheNextPage(testCase: AppendPageTestCase) {
+        let initial = MovieListState(movieList: .data(value: page(1)), isLoadingMore: true)
+
+        let state = testCase.receivedPages.reduce(initial) {
+            MovieListState.reducer($0, MovieListStateAction.moreMoviesListReceived(page($1)))
+        }
+
+        #expect(state.movieList.value?.currentPage == testCase.expected.currentPage)
+        #expect(state.movieList.value?.results.map(\.id.value) == testCase.expected.movieIDs)
+        #expect(state.isLoadingMore == false)
     }
 
-    @Test func shouldLoadDataStopsAtTheLastPage() {
-        #expect(page(1, of: 2).shouldLoadData())
-        #expect(!page(2, of: 2).shouldLoadData())
-        #expect(!MovieList(currentPage: 1, totalPages: 5, results: []).shouldLoadData())
+    struct LoadingFlagTestCase: TestCase {
+        let purpose: String
+        let isLoadingMore: Bool
+        let action: MovieListStateAction
+        let expected: Bool
+    }
+
+    @Test("追加読み込みの開始と失敗で、読み込み中のフラグが切り替わる", arguments: [
+        LoadingFlagTestCase(
+            purpose: "開始すると、読み込み中になる",
+            isLoadingMore: false,
+            action: .moreMoviesRequested,
+            expected: true
+        ),
+        LoadingFlagTestCase(
+            purpose: "失敗すると、読み込み中ではなくなる",
+            isLoadingMore: true,
+            action: .moreMoviesFailed,
+            expected: false
+        ),
+    ])
+    func requestedAndFailedToggleTheFlag(testCase: LoadingFlagTestCase) {
+        let state = MovieListState(movieList: .data(value: page(1)), isLoadingMore: testCase.isLoadingMore)
+        #expect(MovieListState.reducer(state, testCase.action).isLoadingMore == testCase.expected)
+    }
+
+    struct ShouldLoadDataTestCase: TestCase {
+        let purpose: String
+        let movieList: MovieList
+        let expected: Bool
+    }
+
+    @Test("次のページを読み込むかどうかを判定する", arguments: [
+        ShouldLoadDataTestCase(
+            purpose: "次のページがあれば読み込む",
+            movieList: page(1, of: 2),
+            expected: true
+        ),
+        ShouldLoadDataTestCase(
+            purpose: "最後のページなら読み込まない",
+            movieList: page(2, of: 2),
+            expected: false
+        ),
+        ShouldLoadDataTestCase(
+            purpose: "一覧が空なら読み込まない",
+            movieList: MovieList(currentPage: 1, totalPages: 5, results: []),
+            expected: false
+        ),
+    ])
+    func shouldLoadDataStopsAtTheLastPage(testCase: ShouldLoadDataTestCase) {
+        #expect(testCase.movieList.shouldLoadData() == testCase.expected)
     }
 }

@@ -51,7 +51,8 @@ private func makeSignInStore(_ state: SignInState = SignInState()) -> Redux.Loca
 @MainActor
 struct SignInTests {
 
-    @Test func signInIsSkippedWhileAlreadyInProgress() async {
+    @Test("サインインの処理中は、新しいサインインを始めない")
+    func signInIsSkippedWhileAlreadyInProgress() async {
         let repository = StubUserRepository()
         await withUserRepository(repository) {
             var inProgress = SignInState()
@@ -66,7 +67,8 @@ struct SignInTests {
     }
 
     // Takes about 4 seconds: the sign-in thunk animates its progress.
-    @Test func doubleTapSignsInOnce() async {
+    @Test("サインインボタンを連打しても、サインインは 1 回だけ実行される")
+    func doubleTapSignsInOnce() async {
         let repository = StubUserRepository()
         await withUserRepository(repository) {
             let store = makeSignInStore()
@@ -90,26 +92,41 @@ struct SignInTests {
 
 struct AuthenticationVerifiedReducerTests {
 
-    private func state(startScreen: StartScreen) -> ApplicationState {
-        var state = ApplicationState()
-        state.startScreen = startScreen
-        return state
+    struct AuthenticationVerifiedTestCase: TestCase {
+        let purpose: String
+        let startScreen: StartScreen
+        let isSignedIn: Bool
+        let expected: StartScreen
     }
 
-    @Test func appliesWhileOnTheSplashScreen() {
-        let signedIn = ApplicationState.reducer(
-            state(startScreen: .splash), ApplicationAction.authenticationVerified(isSignedIn: true))
-        #expect(signedIn.startScreen == .signedIn)
-
-        let signedOut = ApplicationState.reducer(
-            state(startScreen: .splash), ApplicationAction.authenticationVerified(isSignedIn: false))
-        #expect(signedOut.startScreen == .signedOut)
-    }
-
-    @Test func doesNotOverwriteAScreenChosenWhileWaiting() {
+    @Test("認証確認の結果は、スプラッシュ画面のときだけ反映される", arguments: [
+        AuthenticationVerifiedTestCase(
+            purpose: "スプラッシュ画面でサインイン済みなら、サインイン後の画面になる",
+            startScreen: .splash,
+            isSignedIn: true,
+            expected: .signedIn
+        ),
+        AuthenticationVerifiedTestCase(
+            purpose: "スプラッシュ画面で未サインインなら、サインイン画面になる",
+            startScreen: .splash,
+            isSignedIn: false,
+            expected: .signedOut
+        ),
         // e.g. a 503 switched to maintenance during the splash screen's check.
+        AuthenticationVerifiedTestCase(
+            purpose: "確認中にメンテナンス画面へ切り替わっていたら、上書きしない",
+            startScreen: .maintenance,
+            isSignedIn: true,
+            expected: .maintenance
+        ),
+    ])
+    func resultAppliesOnlyOnTheSplashScreen(testCase: AuthenticationVerifiedTestCase) {
+        var state = ApplicationState()
+        state.startScreen = testCase.startScreen
+
         let result = ApplicationState.reducer(
-            state(startScreen: .maintenance), ApplicationAction.authenticationVerified(isSignedIn: true))
-        #expect(result.startScreen == .maintenance)
+            state, ApplicationAction.authenticationVerified(isSignedIn: testCase.isSignedIn))
+
+        #expect(result.startScreen == testCase.expected)
     }
 }
