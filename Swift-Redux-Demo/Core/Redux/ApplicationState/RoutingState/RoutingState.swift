@@ -62,27 +62,27 @@ extension RoutingState {
             case .debug: break
             }
         case .routePopped:
+            // popLast() is a no-op on an empty stack (removeLast() would crash
+            // if the action arrives twice, e.g. a double tap on back).
             switch state.selecedTab {
             case .movie:
-                state.movieListPaths.removeLast()
+                _ = state.movieListPaths.popLast()
             case .watchList:
-                state.watchListPaths.removeLast()
+                _ = state.watchListPaths.popLast()
             case .debug: break
             }
 
         case .movieListNavigationsChanged(let paths):
-            let difference = state.movieListPaths.filter { !paths.contains($0) }
             state.movieListPaths = paths
             
         case .watchListNavigationsChanged(let paths):
-            let difference = state.watchListPaths.filter { !paths.contains($0) }
             state.watchListPaths = paths
             
         case .modalShown(let navigation):
             state.modalPaths.append(navigation)
             
         case .modalDismissed:
-            state.modalPaths.removeLast()
+            _ = state.modalPaths.popLast()
             
         case .modalNavigationsChanged(let paths):
             state.modalPaths = paths

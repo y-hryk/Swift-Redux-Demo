@@ -49,6 +49,10 @@ extension AsyncValue: Equatable {
             return true
         case (.data(let a), .data(let b)):
             return a == b
+        case (.error(let a), .error(let b)):
+            // Error is not Equatable. Compare the full reflection, which includes the
+            // type, the enum case and its associated values (or NSError domain/code).
+            return String(reflecting: a) == String(reflecting: b)
         default: return false
         }
     }

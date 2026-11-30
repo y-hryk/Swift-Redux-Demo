@@ -25,23 +25,23 @@ struct WatchListScreen: View {
         NavigationStack(path: Binding(
             get: { watchListPaths },
             set: { value,_ in
-                Task {
-                    await store.dispatch(RoutingStateAction.watchListNavigationsChanged(value))
-                }
+                store.dispatch(RoutingStateAction.watchListNavigationsChanged(value))
             }
         )) {
             ZStack {
                 WatchListView(movies: favoriteItems) { movie in
-                    Task {
-                        await store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id))
-                        )
-                    }
+                    store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movie.id))
+                    )
                 }
             }
             .navigationTitle("Watch List")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: RoutingPath.self) { path in
+                // Replacing a path with another of the same screen (e.g. a deep link while a
+                // detail is open) keeps the view's identity, and with it the old store.
+                // A new identity per path gives each one its own store.
                 path.destination()
+                    .id(path)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.Background.main)

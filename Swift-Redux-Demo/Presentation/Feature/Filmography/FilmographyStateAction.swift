@@ -22,24 +22,32 @@ struct FilmographyStateActionCreator<State: Redux.State> {
         self.filmographyType = filmographyType
     }
     
-    func getPerson() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    /// Only the latest request counts (first load, retry).
+    ///
+    /// Shows loading when it starts (so a retry replaces the error view) and the result or
+    /// the error when it ends, so the error view's retry button can appear.
+    func getPerson() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(policy: .cancelInFlight(id: "person"), function: { store in
+            store.dispatch(FilmographyStateAction.didReceivePerson(.loading))
             do {
                 let person = try await personRepository.getPerson(personId: personId)
                 return FilmographyStateAction.didReceivePerson(.data(value: person))
             } catch let error {
-                return ApplicationAction.errorReceived(error)
+                store.dispatch(ApplicationAction.errorReceived(error))
+                return FilmographyStateAction.didReceivePerson(.error(error: error))
             }
         }, className: "\(type(of: self))")
     }
     
-    func getFilmogry() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    /// Only the latest request counts. Ends with the result or the error.
+    func getFilmogry() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(policy: .cancelInFlight(id: "filmography"), function: { store in
             do {
                 let filmogry = try await personRepository.getFilmogry(personId: personId, type: filmographyType)
                 return FilmographyStateAction.didReceiveFilmography(.data(value: filmogry))
             } catch let error {
-                return ApplicationAction.errorReceived(error)
+                store.dispatch(ApplicationAction.errorReceived(error))
+                return FilmographyStateAction.didReceiveFilmography(.error(error: error))
             }
         }, className: "\(type(of: self))")
     }

@@ -25,16 +25,18 @@ struct MovieListScreen: View {
         NavigationStack(path: Binding(
             get: { movieListPaths },
             set: { value in
-                Task {
-                    await store.dispatch(RoutingStateAction.movieListNavigationsChanged(value))
-                }
+                store.dispatch(RoutingStateAction.movieListNavigationsChanged(value))
             }
         )) {
             content(movieList: store.state.movieList)
             .navigationTitle("Top Rates")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: RoutingPath.self) { path in
+                // Replacing a path with another of the same screen (e.g. a deep link while a
+                // detail is open) keeps the view's identity, and with it the old store.
+                // A new identity per path gives each one its own store.
                 path.destination()
+                    .id(path)
             }
         }
         .onDidLoad() {
@@ -51,17 +53,15 @@ struct MovieListScreen: View {
             MovieListView(
                 movieList: movieList,
                 onPressed: { movieId in
-                    Task {
-                        await store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movieId))
-                        )
-                    }
+                    store.dispatch(RoutingStateAction.routePushed(.movieDetail(movieId: movieId))
+                    )
                 },
                 refreshHandler: {
                     await store.dispatch(actionCreator.movieListRequested())
                 },
-                scrolledToBottom: { moviewList in
+                scrolledToBottom: { _ in
                     Task {
-                        await store.dispatch(actionCreator.movieListMoreRequested(movieList: moviewList))
+                        await store.dispatch(actionCreator.movieListMoreRequested())
                     }
                 }
             )

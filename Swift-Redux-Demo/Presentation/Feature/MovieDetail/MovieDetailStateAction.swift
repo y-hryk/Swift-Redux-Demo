@@ -22,20 +22,25 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         self.movieId = movieId
     }
     
-    func getMovieDetail() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    /// Only the latest request counts (first load, retry).
+    ///
+    /// Shows loading when it starts (so a retry replaces the error view) and the result or
+    /// the error when it ends, so the error view's retry button can appear.
+    func getMovieDetail() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(policy: .cancelInFlight(id: "movieDetail"), function: { store in
+            store.dispatch(MovieDetailStateAction.movieDetailReceived(.loading))
             do {
                 let movieDetail = try await movieRepository.getMovieDetail(movieId: movieId)
-                return MovieDetailStateAction.movieDetailReceived(.data(value: movieDetail)
-                )
+                return MovieDetailStateAction.movieDetailReceived(.data(value: movieDetail))
             } catch let error {
-                return ApplicationAction.errorReceived(error)
+                store.dispatch(ApplicationAction.errorReceived(error))
+                return MovieDetailStateAction.movieDetailReceived(.error(error: error))
             }
         }, className: "\(type(of: self))")
     }
     
-    func getImages() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    func getImages() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(function: { store in
             do {
                 let backDrops = try await movieRepository.getBackdrpos(movieId: movieId)
                 return MovieDetailStateAction.didReceiveBackdrops(.data(value: backDrops))
@@ -45,8 +50,8 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func getCreditList() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    func getCreditList() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(function: { store in
             do {
                 let credits = try await movieRepository.getCreditList(movieId: movieId)
                 return MovieDetailStateAction.didReceiveCreditList(.data(value: credits))
@@ -56,8 +61,8 @@ struct MovieDetailStateActionCreator<State: Redux.State> {
         }, className: "\(type(of: self))")
     }
     
-    func getReviews() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    func getReviews() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(function: { store in
             do {
                 let reviews = try await movieRepository.getReviews(movieId: movieId)
                 return MovieDetailStateAction.didReceiveReviews(.data(value: reviews))

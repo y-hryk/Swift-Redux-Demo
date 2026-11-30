@@ -1,5 +1,5 @@
 //
-//  MaintenanceViewStateAction.swift
+//  MaintenanceAction.swift
 //  MovieAppDemo
 //
 //  Created by h.yamaguchi on 2024/09/21.
@@ -11,8 +11,9 @@ import UIKit
 struct MaintenanceActionCreator<State: Redux.State> {
     @Injected(\.maintenanceRepository) private var maintenanceRepository: MaintenanceRepository
     
-    func maintenanceCheckRequested() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    /// Only the latest check counts: tapping retry again cancels the one in flight.
+    func maintenanceCheckRequested() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(policy: .cancelInFlight(id: "maintenanceCheck"), function: { store in
             do {
                 let status = try await maintenanceRepository.getStatus()
                 switch status {

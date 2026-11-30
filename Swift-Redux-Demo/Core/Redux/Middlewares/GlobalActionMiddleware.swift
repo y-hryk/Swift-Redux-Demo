@@ -9,7 +9,7 @@ extension Redux {
     static func globalActionMiddleware<S: Redux.State>(globalStore: Redux.GlobalStore) -> Redux.Middleware<S> {
         return { store, action in
             if let globalAction = action as? Redux.GlobalAction {
-                await globalStore.dispatch(globalAction)
+                globalStore.dispatch(globalAction)
                 return nil
             }
             return action

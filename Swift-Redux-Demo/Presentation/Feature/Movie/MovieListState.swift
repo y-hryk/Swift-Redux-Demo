@@ -9,11 +9,14 @@ import UIKit
 
 struct MovieListState: Redux.State {
     var movieList: AsyncValue<MovieList>
+    /// True while the next page is being loaded. Used to skip a second load-more request.
+    var isLoadingMore = false
 }
 
 extension MovieListState {
     init() {
         movieList = .loading
+        isLoadingMore = false
     }
     
     static func preview() -> MovieListState {
@@ -32,12 +35,23 @@ extension MovieListState {
         switch action {
         case MovieListStateAction.movieListReceived(let movieList):
             state.movieList = movieList
-        case MovieListStateAction.moreMoviesListReceived(let movieList):
-            let current = state.movieList.value?.results ?? []
-            let newer = current + movieList.results
-            state.movieList = .data(value: MovieList(currentPage: movieList.currentPage,
-                                                     totalPages: movieList.totalPages,
-                                                     results: newer))
+            state.isLoadingMore = false
+
+        case MovieListStateAction.moreMoviesRequested:
+            state.isLoadingMore = true
+
+        case MovieListStateAction.moreMoviesListReceived(let page):
+            state.isLoadingMore = false
+            // Only append the page right after the current one. Drops a result that arrives
+            // after a refresh reset the list, or the same page arriving twice.
+            guard let current = state.movieList.value,
+                  page.currentPage == current.currentPage + 1 else { break }
+            state.movieList = .data(value: MovieList(currentPage: page.currentPage,
+                                                     totalPages: page.totalPages,
+                                                     results: current.results + page.results))
+
+        case MovieListStateAction.moreMoviesFailed:
+            state.isLoadingMore = false
         }
         return state
     }

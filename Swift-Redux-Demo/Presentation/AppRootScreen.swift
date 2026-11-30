@@ -56,9 +56,7 @@ struct AppRootScreen: View {
         }
         .onOpenURL { url in
             let deepLink = DeepLink.handleDeepLink(url: url, isSignIn: globalStore.state.authenticationState.isAuthenticated)
-            Task {
-                await store.dispatch(DeepLinkAction.deepLinkReceived(deepLink))
-            }
+            store.dispatch(DeepLinkAction.deepLinkReceived(deepLink))
         }
         .onChange(of: deepLink) { _, newValue in
             Task {
@@ -75,9 +73,7 @@ struct AppRootScreen: View {
         .toastView(toast: Binding(
             get: { toast },
             set: { value, _ in
-                Task {
-                    await store.dispatch(ToastStateAction.didReceiveToast(value))
-                }
+                store.dispatch(ToastStateAction.didReceiveToast(value))
             })
         )
         .modalStack(path: Binding(
@@ -85,9 +81,7 @@ struct AppRootScreen: View {
                 modalPaths
             },
             set: { value in
-                Task {
-                    await store.dispatch(RoutingStateAction.modalNavigationsChanged(value))
-                }
+                store.dispatch(RoutingStateAction.modalNavigationsChanged(value))
             }
         ))
         .loadingOverlay(isLoading: Binding(
@@ -95,9 +89,7 @@ struct AppRootScreen: View {
                 showIndicator
             },
             set: { value in
-                Task {
-                    await store.dispatch(ApplicationAction.indicatorShown(value))
-                }
+                store.dispatch(ApplicationAction.indicatorShown(value))
             }
         ))
     }

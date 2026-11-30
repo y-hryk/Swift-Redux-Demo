@@ -13,7 +13,6 @@ struct LocalStoreBuilder<State: Redux.State> {
     private let reducer: Redux.Reducer<State>
     private var customMiddleware: [Redux.Middleware<State>] = []
     private var isTraceEnabled: Bool = false
-    private var isDelayRequestEnabled: Bool = false
     
     private init(initialState: State, reducer: @escaping Redux.Reducer<State>) {
         self.initialState = initialState
@@ -21,13 +20,16 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
 
     // MARK: - Factory Methods
+    /// - Parameter globalStore: where `.normal` forwards global actions. Tests pass their own.
+    @MainActor
     static func create(
         initialState: State,
-        type: Redux.LocalStoreType
+        type: Redux.LocalStoreType,
+        globalStore: Redux.GlobalStore = globalStore
     ) -> LocalStoreBuilder<State> {
         switch type {
         case .normal:
-            return .default(initialState: initialState)
+            return .default(initialState: initialState, globalStore: globalStore)
         case .stub:
             return .stub(state: initialState)
         }
@@ -40,8 +42,10 @@ struct LocalStoreBuilder<State: Redux.State> {
         LocalStoreBuilder(initialState: initialState, reducer: reducer)
     }
 
+    @MainActor
     private static func `default`(
-        initialState: State
+        initialState: State,
+        globalStore: Redux.GlobalStore
     ) -> LocalStoreBuilder<State> {
         LocalStoreBuilder(
             initialState: initialState,
@@ -56,6 +60,7 @@ struct LocalStoreBuilder<State: Redux.State> {
         .enableTrace()
     }
     
+    /// For previews: the state never changes, and thunks never run (no `thunkMiddleware`).
     private static func stub(state: State) -> LocalStoreBuilder<State> {
         LocalStoreBuilder(
             initialState: state,
@@ -82,57 +87,43 @@ struct LocalStoreBuilder<State: Redux.State> {
         return builder
     }
     
+    /// Waits one second before running each thunk, to make loading states easy to see
+    /// (puts `debugDelayRequestMiddleware()` in front of the others).
     func enableDelayRequest() -> LocalStoreBuilder<State> {
         var builder = self
-        builder.isDelayRequestEnabled = true
+        builder.customMiddleware.insert(Redux.debugDelayRequestMiddleware(), at: 0)
         return builder
     }
     
     // MARK: - Build Method
+    @MainActor
     func build() -> Redux.LocalStore<State> {
         Redux.LocalStore(
             initialState: initialState,
             reducer: reducer,
-            middleware: isDelayRequestEnabled ? [Redux.debugDelayRequestMiddleware()] + customMiddleware : customMiddleware,
+            middleware: customMiddleware,
             isTraceEnabled: isTraceEnabled
         )
     }
 }
 
-// MARK: - Usage Examples
+// MARK: - Usage
 /*
-// Basic usage with default middleware
+// A screen's store: default middleware (thunks, error toast, Web API errors, global actions) and tracing.
 let store = LocalStoreBuilder
-    .create(initialState: AppState(), reducer: appReducer)
+    .create(initialState: MovieListState(), type: .normal)
     .build()
 
-// Custom middleware configuration
+// A preview's store: the state never changes and thunks never run.
+let previewStore = LocalStoreBuilder
+    .create(initialState: MovieListState.preview(), type: .stub)
+    .build()
+
+// Custom configuration: pick the reducer and middleware yourself.
 let customStore = LocalStoreBuilder
-    .create(initialState: AppState(), reducer: appReducer)
-    .withoutDefaultMiddleware()
-    .withThunk()
-    .withErrorToast()
-    .withMiddleware(customLoggingMiddleware)
-    .withTrace()
-    .build()
-
-// Stub for testing
-let testStore = LocalStoreBuilder
-    .stub(state: AppState.testState)
-    .build()
-
-// Empty store
-let emptyStore = LocalStoreBuilder<EmptyState>
-    .createEmpty()
-    .build()
-
-// Advanced configuration
-let advancedStore = LocalStoreBuilder
-    .create(initialState: FeatureState(), reducer: featureReducer)
-    .withMiddleware([
-        customMiddleware1,
-        customMiddleware2
-    ])
-    .withAfterMiddleware(customAfterMiddleware)
+    .create(initialState: MovieListState(), reducer: MovieListState.reducer)
+    .withMiddleware([Redux.thunkMiddleware(), Redux.errorToastMiddleware()])
+    .enableTrace()
+    .enableDelayRequest()   // waits one second before each thunk
     .build()
 */

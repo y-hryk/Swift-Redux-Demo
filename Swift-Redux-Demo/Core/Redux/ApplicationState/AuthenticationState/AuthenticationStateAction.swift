@@ -15,28 +15,26 @@ enum AuthenticationStateAction: Redux.GlobalAction {
 struct AuthenticationStateActionCreator<State: Redux.State> {
     @Injected(\.userRepository) private var userRepository: UserRepository
     
-    func verifyAuthentication() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    /// Only the latest check counts, if the splash screen starts it again.
+    func verifyAuthentication() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(policy: .cancelInFlight(id: "verifyAuthentication"), function: { store in
             do {
                 try? await Task.sleep(for: .seconds(3))
                 let isSignIn = try await userRepository.isSignIn()
-                if isSignIn {
-                    return ApplicationAction.startScreenChanged(startScreen: .signedIn)
-                } else {
-                    return ApplicationAction.startScreenChanged(startScreen: .signedOut)
-                }
+                // The reducer ignores this if the start screen changed while we were waiting.
+                return ApplicationAction.authenticationVerified(isSignedIn: isSignIn)
             } catch _ {
-                await store.dispatch(AuthenticationStateAction.authStateUpdated(false))
-                return ApplicationAction.startScreenChanged(startScreen: .signedOut)
+                store.dispatch(AuthenticationStateAction.authStateUpdated(false))
+                return ApplicationAction.authenticationVerified(isSignedIn: false)
             }
         }, className: "\(type(of: self))")
     }
     
-    func signOut() async -> Redux.ThunkAction<State> {
-        Redux.ThunkAction(function: { store, action in
+    func signOut() -> Redux.ThunkAction<State> {
+        Redux.ThunkAction(function: { store in
             do {
                 try await userRepository.signOut()
-                await store.dispatch(AuthenticationStateAction.authStateUpdated(false))
+                store.dispatch(AuthenticationStateAction.authStateUpdated(false))
                 return ApplicationAction.startScreenChanged(startScreen: .splash)
             } catch {
                 return ApplicationAction.startScreenChanged(startScreen: .splash)
