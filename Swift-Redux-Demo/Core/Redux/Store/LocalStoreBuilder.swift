@@ -20,14 +20,16 @@ struct LocalStoreBuilder<State: Redux.State> {
     }
 
     // MARK: - Factory Methods
+    /// - Parameter globalStore: where `.normal` forwards global actions. Tests pass their own.
     @MainActor
     static func create(
         initialState: State,
-        type: Redux.LocalStoreType
+        type: Redux.LocalStoreType,
+        globalStore: Redux.GlobalStore = globalStore
     ) -> LocalStoreBuilder<State> {
         switch type {
         case .normal:
-            return .default(initialState: initialState)
+            return .default(initialState: initialState, globalStore: globalStore)
         case .stub:
             return .stub(state: initialState)
         }
@@ -42,7 +44,8 @@ struct LocalStoreBuilder<State: Redux.State> {
 
     @MainActor
     private static func `default`(
-        initialState: State
+        initialState: State,
+        globalStore: Redux.GlobalStore
     ) -> LocalStoreBuilder<State> {
         LocalStoreBuilder(
             initialState: initialState,
